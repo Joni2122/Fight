@@ -2,7 +2,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/loaders/GLTFLoader.js';
 import { createWalker } from './character.js';
 import { createBakery, createHome } from './places.js';
-import { createHandcraftedWorld } from './world-map.js?v=25e75ac-fix3';
+import { createHandcraftedWorld } from './world-map.js?v=skybound-world-overhaul-2';
+import { installWorldModels } from './world-assets.js?v=skybound-world-overhaul-2';
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $('#gameCanvas');
@@ -69,10 +70,12 @@ function makeFallbackAircraft() {
 
 let selectedAircraft = 'A320';
 let aircraftModels = { a320: null, b737: null };
+let engineFanGroups = [];
 const fallbackAircraft = makeFallbackAircraft();
 aircraftRoot.add(fallbackAircraft);
 
 function fitAircraft(source) {
+  engineFanGroups = [];
   const model = source.clone(true);
   const bounds = new THREE.Box3().setFromObject(model);
   const size = bounds.getSize(new THREE.Vector3());
@@ -89,6 +92,32 @@ function fitAircraft(source) {
       if (object.material) object.material.side = THREE.FrontSide;
     }
   });
+  const fanMetal = new THREE.MeshStandardMaterial({ color: 0x9ca8ad, metalness: .82, roughness: .28 });
+  const fanDark = new THREE.MeshStandardMaterial({ color: 0x222a2e, metalness: .42, roughness: .48 });
+  for (const side of [-1, 1]) {
+    const rotor = new THREE.Group();
+    rotor.position.set(.9, -1.65, side * 7.1);
+    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.13, .11, 8, 24), fanMetal);
+    outerRing.rotation.y = Math.PI / 2;
+    rotor.add(outerRing);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, .18, 18), fanMetal);
+    hub.rotation.z = -Math.PI / 2;
+    rotor.add(hub);
+    const blades = new THREE.Group();
+    for (let i = 0; i < 10; i++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(.09, .16, 1.05), fanMetal);
+      blade.position.z = .55;
+      blade.rotation.x = i / 10 * Math.PI * 2;
+      blades.add(blade);
+    }
+    rotor.add(blades);
+    const backing = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.02, .12, 24), fanDark);
+    backing.rotation.z = -Math.PI / 2;
+    backing.position.x = -.06;
+    rotor.add(backing);
+    engineFanGroups.push(blades);
+    model.add(rotor);
+  }
   return model;
 }
 
@@ -123,42 +152,77 @@ scene.add(walker.group);
 walker.group.visible = false;
 
 const parachuteGroup = new THREE.Group();
-const canopyMaterial = new THREE.MeshStandardMaterial({ color: 0xe9f0e9, roughness: .78, side: THREE.DoubleSide });
-const canopy = new THREE.Mesh(new THREE.SphereGeometry(5.2, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), canopyMaterial);
-canopy.position.y = 8.2;
+const canopyMaterial = new THREE.MeshStandardMaterial({ color: 0xe7e9e2, roughness: .76, side: THREE.DoubleSide });
+const canopy = new THREE.Mesh(new THREE.SphereGeometry(5.8, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), canopyMaterial);
+canopy.position.y = 8.0;
 parachuteGroup.add(canopy);
+const canopyRibs = new THREE.Group();
+const canopyRibMaterial = new THREE.LineBasicMaterial({ color: 0x34414b });
+for (let i = 0; i < 16; i++) {
+  const angle = i / 16 * Math.PI * 2;
+  const points = [new THREE.Vector3(0, 8.0, 0), new THREE.Vector3(Math.cos(angle) * 5.75, 8.05, Math.sin(angle) * 5.75)];
+  canopyRibs.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), canopyRibMaterial));
+}
+parachuteGroup.add(canopyRibs);
 const ropePoints = [];
-for (let i = 0; i < 10; i++) {
-  const angle = i / 10 * Math.PI * 2;
-  ropePoints.push(0, 1.65, 0, Math.cos(angle) * 4.7, 8.0, Math.sin(angle) * 4.7);
+for (let i = 0; i < 12; i++) {
+  const angle = i / 12 * Math.PI * 2;
+  ropePoints.push(0, 1.7, 0, Math.cos(angle) * 5.1, 7.9, Math.sin(angle) * 5.1);
 }
 const ropeGeometry = new THREE.BufferGeometry();
 ropeGeometry.setAttribute('position', new THREE.Float32BufferAttribute(ropePoints, 3));
 parachuteGroup.add(new THREE.LineSegments(ropeGeometry, new THREE.LineBasicMaterial({ color: 0x343b40 })));
 parachuteGroup.visible = false;
 scene.add(parachuteGroup);
+let parachuteOpen = false;
+let fallVelocity = -24;
 
 function deployParachute() {
-  if (paused || mode !== 'flight' || aircraftRoot.position.y - world.heightAt(aircraftRoot.position.x, aircraftRoot.position.z) < 35) {
-    toast('Fallschirm nur in ausreichender Flughöhe öffnen.');
+  if (paused) return;
+
+  if (mode === 'flight') {
+    const ground = world.heightAt(aircraftRoot.position.x, aircraftRoot.position.z);
+    const altitude = aircraftRoot.position.y - ground;
+    if (altitude < 55) {
+      toast('Für den Absprung brauchst du mehr Höhe.');
+      return;
+    }
+    walker.group.position.copy(aircraftRoot.position);
+    walker.group.position.y -= 2.5;
+    walker.group.visible = false;
+    walkerYaw = heading;
+    walkerSpeed = 0;
+    walkVelocity.set(0, 0, 0);
+    aircraftRoot.visible = false;
+    parachuteOpen = false;
+    parachuteGroup.visible = false;
+    parachuteGroup.position.copy(walker.group.position);
+    fallVelocity = -24;
+    speed = 0;
+    mode = 'parachute';
+    toast('Absprung – SPACE öffnet den Fallschirm.');
+    updateModeUI();
     return;
   }
-  walker.group.position.copy(aircraftRoot.position);
-  walker.group.position.y -= 2.5;
-  walker.group.visible = true;
-  walkerYaw = heading;
-  walkerSpeed = 0;
-  aircraftRoot.visible = false;
-  parachuteGroup.position.copy(walker.group.position);
-  parachuteGroup.visible = true;
-  verticalSpeed = -2.2;
-  speed = 0;
-  mode = 'parachute';
-  toast('Fallschirm geöffnet. Mit WASD steuern, bis du gelandet bist.');
-  updateModeUI();
+
+  if (mode === 'parachute') {
+    const ground = world.waterAt(walker.group.position.x, walker.group.position.z)
+      ?? world.heightAt(walker.group.position.x, walker.group.position.z);
+    const altitude = walker.group.position.y - ground;
+    if (!parachuteOpen && altitude < 18) {
+      toast('Jetzt ist es zu spät zum Öffnen.');
+      return;
+    }
+    parachuteOpen = !parachuteOpen;
+    parachuteGroup.visible = parachuteOpen;
+    toast(parachuteOpen ? 'Fallschirm geöffnet.' : 'Fallschirm geschlossen.');
+    updateModeUI();
+  }
 }
+
 let walkerYaw = 0;
 let walkerSpeed = 0;
+const walkVelocity = new THREE.Vector3();
 let walkTime = 0;
 let insidePlace = null;
 
@@ -339,14 +403,38 @@ canvas.addEventListener('click', requestMouseLock);
 document.addEventListener('pointerlockchange', () => {
   mouseLocked = document.pointerLockElement === canvas;
 });
+let lookPointerId = null;
+let lastLookX = 0;
+let lastLookY = 0;
+canvas.addEventListener('pointerdown', (event) => {
+  if (event.pointerType !== 'touch' || paused || (mode !== 'walk' && mode !== 'parachute')) return;
+  lookPointerId = event.pointerId;
+  lastLookX = event.clientX;
+  lastLookY = event.clientY;
+  canvas.setPointerCapture?.(event.pointerId);
+});
+canvas.addEventListener('pointermove', (event) => {
+  if (event.pointerType !== 'touch' || event.pointerId !== lookPointerId || paused || (mode !== 'walk' && mode !== 'parachute')) return;
+  const dx = event.clientX - lastLookX;
+  const dy = event.clientY - lastLookY;
+  lastLookX = event.clientX;
+  lastLookY = event.clientY;
+  walkerYaw -= dx * .0042;
+  walkCameraPitch = THREE.MathUtils.clamp(walkCameraPitch - dy * .0035, -1.15, 1.15);
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  canvas.addEventListener(type, (event) => {
+    if (event.pointerId === lookPointerId) lookPointerId = null;
+  });
+}
 document.addEventListener('mousemove', (event) => {
   if (!mouseLocked || paused) return;
   if (mode === 'flight') {
     mouseRoll = THREE.MathUtils.clamp(mouseRoll + event.movementX * .0018, -.72, .72);
     mousePitch = THREE.MathUtils.clamp(mousePitch - event.movementY * .0015, -.48, .48);
   } else if (mode === 'walk' || mode === 'parachute') {
-    walkerYaw -= event.movementX * .0023;
-    walkCameraPitch = THREE.MathUtils.clamp(walkCameraPitch + event.movementY * .001, -.25, .48);
+    walkerYaw -= event.movementX * .0025;
+    walkCameraPitch = THREE.MathUtils.clamp(walkCameraPitch - event.movementY * .0018, -1.15, 1.15);
   }
 });
 
@@ -372,7 +460,7 @@ function nearestPlace(position) {
 }
 
 function interact() {
-  if (paused || interactionCooldown > 0) return;
+  if (paused || interactionCooldown > 0 || mode === 'parachute') return;
   interactionCooldown = .28;
 
   if (mode === 'flight') {
@@ -383,8 +471,9 @@ function interact() {
       return;
     }
     mode = 'walk';
-    walker.group.visible = true;
+    walker.group.visible = false;
     walker.group.position.set(aircraftRoot.position.x + 20, ground - .06, aircraftRoot.position.z + 4);
+    walkVelocity.set(0, 0, 0);
     walkerYaw = heading;
     walkerSpeed = 0;
     toast('Ausgestiegen. Du kannst jetzt den Flughafen erkunden.');
@@ -402,8 +491,9 @@ function interact() {
     car.occupied = false;
     currentVehicle = null;
     mode = 'walk';
-    walker.group.visible = true;
+    walker.group.visible = false;
     walker.group.position.set(car.group.position.x + 4.2, world.heightAt(car.group.position.x + 4.2, car.group.position.z) - .06, car.group.position.z);
+    walkVelocity.set(0, 0, 0);
     walkerYaw = car.yaw;
     toast('Du bist ausgestiegen.');
     updateModeUI();
@@ -431,15 +521,17 @@ function interact() {
     return;
   }
 
-  if (distanceXZ(walker.group.position, aircraftRoot.position) < 27) {
-    const ground = world.heightAt(aircraftRoot.position.x, aircraftRoot.position.z);
-    if (aircraftRoot.position.y - ground < 9 && speed < 5) {
-      mode = 'flight';
-      walker.group.visible = false;
-      toast('Du sitzt wieder im Flugzeug.');
-      updateModeUI();
-      return;
-    }
+  const planeDistance = distanceXZ(walker.group.position, aircraftRoot.position);
+  const planeGround = world.heightAt(aircraftRoot.position.x, aircraftRoot.position.z);
+  if (aircraftRoot.visible && planeDistance < 38
+      && aircraftRoot.position.y - planeGround < 12 && speed < 8) {
+    mode = 'flight';
+    walker.group.visible = false;
+    walkerSpeed = 0;
+    walkVelocity.set(0, 0, 0);
+    toast('Du sitzt wieder im Flugzeug.');
+    updateModeUI();
+    return;
   }
 
   const placeCheck = nearestPlace(walker.group.position);
@@ -457,6 +549,8 @@ function interact() {
 function updateModeUI() {
   const modeElement = $('#mode');
   const help = $('#controlHint');
+  const parachuteButton = $('#parachuteButton');
+  if (parachuteButton) parachuteButton.textContent = mode === 'flight' ? 'ABSCHPRINGEN' : mode === 'parachute' ? (parachuteOpen ? 'FALLSCHIRM SCHLIESSEN' : 'FALLSCHIRM ÖFFNEN') : 'FALLSCHIRM';
   if (modeElement) modeElement.textContent = mode === 'flight' ? 'PILOT' : mode === 'drive' ? 'AUTO' : mode === 'parachute' ? 'FALLSCHIRM' : 'ZU FUSS';
   if (help) {
     help.textContent = mode === 'flight'
@@ -465,7 +559,7 @@ function updateModeUI() {
         ? 'W/S GLEITEN · A/D LENKEN · LANDUNG ABWARTEN'
         : mode === 'drive'
         ? 'W/S FAHREN · A/D LENKEN · E AUSSTEIGEN · ESC PAUSE'
-        : 'WASD LAUFEN · MAUS UMSCHAUEN · E INTERAGIEREN · SHIFT RENNEN';
+        : 'W/S VOR/ZURÜCK · A/D SEITWÄRTS · MAUS UMSCHAUEN · E INTERAGIEREN · SHIFT RENNEN';
   }
   const planeStatus = $('#planeStatus');
   if (planeStatus) planeStatus.textContent = mode === 'flight' ? selectedAircraft : mode === 'drive' ? 'AUTO' : mode === 'parachute' ? 'FALLSCHIRM' : 'ERKUNDUNG';
@@ -478,47 +572,68 @@ function nearestInteractionText() {
     if (isOnRunway(aircraftRoot.position) && aircraftRoot.position.y - ground < 8 && speed < 5) return 'E — AUSSTEIGEN';
     return '';
   }
+  if (mode === 'parachute') return parachuteOpen ? 'SPACE — FALLSCHIRM SCHLIESSEN' : 'SPACE — FALLSCHIRM ÖFFNEN';
   if (mode === 'drive') return Math.abs(currentVehicle.speed) < 1.2 ? 'E — AUTO VERLASSEN' : 'ANHALTEN ZUM AUSSTEIGEN';
   if (insidePlace) return 'E — ' + insidePlace.name.toUpperCase() + ' VERLASSEN';
   const carCheck = nearestVehicle(walker.group.position);
   if (carCheck.vehicle && carCheck.distance < 7.5) return 'E — AUTO EINSTEIGEN';
-  if (distanceXZ(walker.group.position, aircraftRoot.position) < 27) return 'E — FLUGZEUG BESTEIGEN';
+  if (distanceXZ(walker.group.position, aircraftRoot.position) < 38) return 'E — FLUGZEUG BESTEIGEN';
   const placeCheck = nearestPlace(walker.group.position);
   if (placeCheck.place && placeCheck.distance < 13) return 'E — ' + placeCheck.place.name.toUpperCase() + ' BETRETEN';
   return '';
 }
 
 function updateWalking(dt) {
-  const forward = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-  const turn = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-  if (!mouseLocked) walkerYaw -= turn * dt * 2.15;
-  const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
-  const desiredSpeed = forward === 0 ? 0 : (running ? 6.6 : 4.1) * forward;
-  walkerSpeed = THREE.MathUtils.damp(walkerSpeed, desiredSpeed, 7.5, dt);
+  const forwardInput = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0)
+    - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+  const strafeInput = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+  const turnInput = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+  if (!mouseLocked) walkerYaw -= turnInput * dt * 1.8;
 
-  const dx = Math.sin(walkerYaw) * walkerSpeed * dt;
-  const dz = -Math.cos(walkerYaw) * walkerSpeed * dt;
   const current = walker.group.position;
-  const nextX = current.x + dx;
-  const nextZ = current.z + dz;
+  const waterSurface = world.waterAt(current.x, current.z);
+  const swimming = waterSurface !== null;
+  const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const topSpeed = swimming ? 2.4 : running ? 8.2 : 5.2;
+  const inputLength = Math.hypot(forwardInput, strafeInput);
+  const inputScale = inputLength > 1 ? 1 / inputLength : 1;
+  const forwardX = -Math.sin(walkerYaw), forwardZ = -Math.cos(walkerYaw);
+  const rightX = Math.cos(walkerYaw), rightZ = -Math.sin(walkerYaw);
+  const targetX = (forwardX * forwardInput + rightX * strafeInput) * inputScale * topSpeed;
+  const targetZ = (forwardZ * forwardInput + rightZ * strafeInput) * inputScale * topSpeed;
+  const smoothing = 1 - Math.exp(-(swimming ? 2.5 : 10) * dt);
+  walkVelocity.x += (targetX - walkVelocity.x) * smoothing;
+  walkVelocity.z += (targetZ - walkVelocity.z) * smoothing;
+  walkerSpeed = Math.hypot(walkVelocity.x, walkVelocity.z);
+
+  const nextX = current.x + walkVelocity.x * dt;
+  const nextZ = current.z + walkVelocity.z * dt;
   if (!insidePlace) {
-    if (!collidesWithWorld(nextX, current.z, .62)) current.x = nextX;
-    if (!collidesWithWorld(current.x, nextZ, .62)) current.z = nextZ;
+    if (!collidesWithWorld(nextX, current.z, .55)) current.x = nextX;
+    else walkVelocity.x = 0;
+    if (!collidesWithWorld(current.x, nextZ, .55)) current.z = nextZ;
+    else walkVelocity.z = 0;
   } else {
     const b = insidePlace.bounds;
     if (nextX >= b.minX + .55 && nextX <= b.maxX - .55) current.x = nextX;
+    else walkVelocity.x = 0;
     if (nextZ >= b.minZ + .55 && nextZ <= b.maxZ - .55) current.z = nextZ;
+    else walkVelocity.z = 0;
   }
-  current.y = insidePlace ? insidePlace.insidePosition.y : world.heightAt(current.x, current.z) - .06;
-  walker.group.rotation.y = walkerYaw;
-  walkTime += dt;
-  walker.update(dt, Math.abs(walkerSpeed), walkTime);
 
-  // The camera is behind the character's forward direction, not in front of it.
-  const back = new THREE.Vector3(-Math.sin(walkerYaw) * 6.3, 2.9 + walkCameraPitch * 5, Math.cos(walkerYaw) * 6.3);
-  const desiredCamera = current.clone().add(back);
-  camera.position.lerp(desiredCamera, 1 - Math.exp(-5.5 * dt));
-  camera.lookAt(current.clone().add(new THREE.Vector3(0, 1.35, 0)));
+  const nextWater = world.waterAt(current.x, current.z);
+  if (insidePlace) current.y = insidePlace.insidePosition.y;
+  else if (nextWater !== null) current.y = nextWater - .72 + Math.sin(simulationTime * 2.3) * .035;
+  else current.y = world.heightAt(current.x, current.z) - .06;
+
+  walker.group.rotation.y = walkerYaw;
+  walker.group.visible = false;
+  const eye = current.clone().add(new THREE.Vector3(0, 1.63, 0));
+  camera.position.lerp(eye, 1 - Math.exp(-14 * dt));
+  camera.rotation.order = 'YXZ';
+  camera.rotation.set(walkCameraPitch, walkerYaw, 0);
+  $('#speed').textContent = swimming ? '003' : Math.round(walkerSpeed * 3.6);
+  $('#alt').textContent = Math.max(0, Math.round((current.y - (nextWater ?? world.heightAt(current.x, current.z))) * 3));
 }
 
 function updateDriving(dt) {
@@ -542,9 +657,10 @@ function updateDriving(dt) {
   car.group.position.y = world.heightAt(car.group.position.x, car.group.position.z) - .05;
   car.group.rotation.y = car.yaw;
 
-  const back = new THREE.Vector3(Math.sin(car.yaw) * 8.5, 4.2, Math.cos(car.yaw) * 8.5);
-  camera.position.lerp(car.group.position.clone().add(back), 1 - Math.exp(-4.2 * dt));
-  camera.lookAt(car.group.position.clone().add(new THREE.Vector3(0, 1.15, 0)));
+  const driverEye = car.group.position.clone().add(new THREE.Vector3(0, 1.55, 0));
+  camera.position.lerp(driverEye, 1 - Math.exp(-12 * dt));
+  camera.rotation.order = 'YXZ';
+  camera.rotation.set(0, car.yaw, 0);
   $('#speed').textContent = Math.round(Math.abs(car.speed) * 3.6);
   $('#alt').textContent = Math.round(car.group.position.y * 3);
 }
@@ -578,11 +694,17 @@ function updateFlight(dt) {
 
   // The aircraft follows its nose direction: pitch up climbs, pitch down descends.
   verticalSpeed = forward.y * speed;
-  const ground = world.heightAt(aircraftRoot.position.x, aircraftRoot.position.z);
+  const waterSurface = world.waterAt(aircraftRoot.position.x, aircraftRoot.position.z);
+  const ground = waterSurface ?? world.heightAt(aircraftRoot.position.x, aircraftRoot.position.z);
   if (aircraftRoot.position.y <= ground + 5) {
     aircraftRoot.position.y = ground + 5;
     verticalSpeed = Math.max(0, verticalSpeed);
-    if (isOnRunway(aircraftRoot.position)) {
+    if (waterSurface !== null) {
+      speed = Math.max(0, speed - 18 * dt);
+      verticalSpeed = 0;
+      groundContactMessage = false;
+      if (speed < 12) toast('Wasserkontakt.');
+    } else if (isOnRunway(aircraftRoot.position)) {
       speed = Math.max(0, speed - 3.8 * dt);
       groundContactMessage = false;
     } else {
@@ -613,37 +735,67 @@ function updateFlight(dt) {
 }
 
 function updateParachute(dt) {
-  const turn = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
-  walkerYaw -= turn * dt * 1.15;
-  const forward = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
-  walker.group.position.x += Math.sin(walkerYaw) * forward * 5.2 * dt;
-  walker.group.position.z -= Math.cos(walkerYaw) * forward * 5.2 * dt;
-  walker.group.position.y -= 3.1 * dt;
-  walker.group.rotation.y = walkerYaw;
+  // Arcade-style freefall and gliding controls, intentionally separate from real-world procedure.
+  const forwardInput = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+  const strafeInput = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+  const forwardX = -Math.sin(walkerYaw), forwardZ = -Math.cos(walkerYaw);
+  const rightX = Math.cos(walkerYaw), rightZ = -Math.sin(walkerYaw);
+  const drift = parachuteOpen ? 9.5 : 2.2;
+  walker.group.position.x += (forwardX * forwardInput + rightX * strafeInput) * drift * dt;
+  walker.group.position.z += (forwardZ * forwardInput + rightZ * strafeInput) * drift * dt;
+  const targetFall = parachuteOpen ? -6.5 : -43;
+  fallVelocity = THREE.MathUtils.damp(fallVelocity, targetFall, parachuteOpen ? 3.2 : 1.7, dt);
+  walker.group.position.y += fallVelocity * dt;
   parachuteGroup.position.copy(walker.group.position);
-  parachuteGroup.rotation.z = THREE.MathUtils.damp(parachuteGroup.rotation.z, -turn * .12, 2, dt);
-  walkTime += dt;
-  walker.update(dt, Math.abs(forward) * 2, walkTime);
+  parachuteGroup.rotation.z = THREE.MathUtils.damp(parachuteGroup.rotation.z, -strafeInput * .15, 2.3, dt);
+  parachuteGroup.rotation.x = THREE.MathUtils.damp(parachuteGroup.rotation.x, forwardInput * .1, 2.3, dt);
 
-  const ground = world.heightAt(walker.group.position.x, walker.group.position.z);
-  if (walker.group.position.y <= ground + .1) {
-    walker.group.position.y = ground - .06;
+  const current = walker.group.position;
+  const waterSurface = world.waterAt(current.x, current.z);
+  const ground = waterSurface ?? world.heightAt(current.x, current.z);
+  if (current.y <= ground + .08) {
+    current.y = waterSurface !== null ? waterSurface - .72 : ground - .06;
+    parachuteOpen = false;
     parachuteGroup.visible = false;
     mode = 'walk';
     walkerSpeed = 0;
-    toast('Sicher gelandet. Du kannst jetzt zu Fuß weitergehen.');
+    walkVelocity.set(0, 0, 0);
+
+    if (!aircraftRoot.visible) {
+      const parkedX = current.x + 22;
+      const parkedZ = current.z + 12;
+      const parkedGround = world.heightAt(parkedX, parkedZ);
+      aircraftRoot.position.set(parkedX, parkedGround + .8, parkedZ);
+      aircraftRoot.rotation.set(0, walkerYaw, 0);
+      aircraftRoot.visible = true;
+      heading = walkerYaw;
+      pitch = roll = 0;
+      speed = 0;
+      verticalSpeed = 0;
+    }
+
+    toast(waterSurface !== null
+      ? 'Im Wasser gelandet – du kannst zum Ufer schwimmen.'
+      : 'Gelandet. Du kannst jetzt in Ego-Perspektive weitererkunden.');
     updateModeUI();
   }
-  const behind = new THREE.Vector3(-Math.sin(walkerYaw) * 9, 5, Math.cos(walkerYaw) * 9);
-  camera.position.lerp(walker.group.position.clone().add(behind), 1 - Math.exp(-3.5 * dt));
-  camera.lookAt(walker.group.position.clone().add(new THREE.Vector3(0, 1.5, 0)));
-  $('#alt').textContent = Math.max(0, Math.round((walker.group.position.y - ground) * 3));
-  $('#speed').textContent = '012';
+
+  walker.group.visible = false;
+  const eye = current.clone().add(new THREE.Vector3(0, 1.63, 0));
+  camera.position.lerp(eye, 1 - Math.exp(-12 * dt));
+  camera.rotation.order = 'YXZ';
+  camera.rotation.set(walkCameraPitch, walkerYaw, 0);
+  $('#alt').textContent = Math.max(0, Math.round((current.y - ground) * 3));
+  $('#speed').textContent = Math.round(Math.abs(fallVelocity) * 3.6);
 }
 
 function updateWorld(dt) {
   simulationTime += dt;
   updateTraffic(dt);
+  world.animateWater?.(simulationTime);
+  if (mode === 'flight') {
+    for (const fan of engineFanGroups) fan.rotation.x += dt * Math.max(12, speed * 1.8);
+  }
   interactionCooldown = Math.max(0, interactionCooldown - dt);
   for (const place of places) {
     const target = place.doorOpen ? -1.12 : 0;
@@ -674,7 +826,10 @@ function resetGame() {
     vehicle.speed = 0;
   }
   walker.group.visible = false;
+  walkVelocity.set(0, 0, 0);
   parachuteGroup.visible = false;
+  parachuteOpen = false;
+  fallVelocity = -24;
   aircraftRoot.visible = true;
   speed = 58;
   heading = pitch = roll = 0;
@@ -684,6 +839,7 @@ function resetGame() {
   aircraftRoot.position.set(384, world.heightAt(384, 620) + 9, 620);
   aircraftRoot.rotation.set(0, 0, 0);
   camera.position.set(384, world.heightAt(384, 620) + 25, 690);
+  camera.rotation.set(0, 0, 0);
   $('#menu').classList.add('hidden');
   togglePause(false);
   updateModeUI();
@@ -728,7 +884,13 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-if (status) status.textContent = 'FESTE KARTE GELADEN · FLUGZEUGMODELLE WERDEN GELADEN';
+if (status) status.textContent = 'FESTE KARTE GELADEN · 3D-MODELLE WERDEN GELADEN';
 window.SKYBOUND_READY = true;
 animate();
 loadAircraft();
+installWorldModels(THREE, loader, world, (text) => {
+  if (status) status.textContent = text;
+}).catch((error) => {
+  console.warn('Weltmodelle konnten nicht vollständig geladen werden:', error);
+  if (status) status.textContent = 'WELT GELADEN · EINIGE 3D-MODELLE NUTZEN ERSATZMODELLE';
+});

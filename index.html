@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#07111e">
   <title>SKYBOUND — Flight & Exploration</title>
-  <link rel="stylesheet" href="./styles/main.css?v=flight-parachute-road-1">
+  <link rel="stylesheet" href="./styles/main.css?v=world-city-firstperson-3">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js"}}</script>
 </head>
 <body>
@@ -13,13 +13,13 @@
   <section id="menu" class="panel">
     <div class="eyebrow">SKYBOUND // FLIGHT & EXPLORATION</div>
     <h1>FLY OUT.<br>EXPLORE.</h1>
-    <p>Eine große, feste Spielwelt mit Flughafen, Stadt, Dörfern, Wäldern, Wiesen, Feldern, Fluss und Bahnstrecke. Lande, steig aus, geh in Gebäude oder fahr mit dem Auto weiter.</p>
+    <p>Eine große, feste Open World mit Flughafen, dichter Stadt, Dörfern, Wäldern, mehreren Bergketten, Wiesen, Fluss und Bahnstrecke. Fliege, lande, steig aus, geh in Gebäude oder fahr mit dem Auto weiter.</p>
     <div class="feature-row"><span>FESTE HANDGEBAUTE KARTE</span><span>3D-PASSAGIERFLUGZEUGE</span><span>AUTOS ZUM FAHREN</span></div>
     <div class="controls">
-      <p><b>Fliegen:</b> Maus oder Pfeiltasten steuern die Fluglage · R/F Schub · Shift Zusatzschub · Q/E Seitenruder. Space öffnet in ausreichender Höhe den Fallschirm.</p>
-      <p><b>Zu Fuß:</b> W vorwärts, S rückwärts, A/D drehen · Maus umsehen · Shift rennen. W/S steuern auch den Fallschirm.</p>
+      <p><b>Fliegen:</b> Maus oder Pfeiltasten steuern die Fluglage · R/F Schub · Shift Zusatzschub · Q/E Seitenruder. Space springt in ausreichender Höhe ab und öffnet/schließt danach den Fallschirm.</p>
+      <p><b>Zu Fuß (Ego-Perspektive):</b> W/S vor und zurück · A/D seitwärts · Maus umsehen · Shift rennen · Pfeiltasten drehen. Auf dem Handy zum Umsehen über die Welt wischen.</p>
       <p><b>Autos und Gebäude:</b> In die Nähe gehen und E drücken. Im Auto W/S fahren, A/D lenken, E zum Aussteigen.</p>
-      <p><b>Mobil:</b> Querformat empfohlen; Touch-Steuerung und Interaktionsknopf.</p>
+      <p><b>Mobil:</b> Querformat empfohlen; Touch-Steuerung, Interaktionsknopf und Wischsteuerung für die Ego-Kamera.</p>
     </div>
     <div class="row"><button id="start" class="primary">SPIEL STARTEN</button><button id="reset">ZURÜCKSETZEN</button></div>
     <small id="worldStatus">Feste Karte wird aufgebaut …</small>
@@ -40,6 +40,6 @@
     window.addEventListener('error', event => { const node = document.getElementById('worldStatus'); if (node) node.textContent = 'SPIELFEHLER: ' + event.message; });
     window.addEventListener('unhandledrejection', event => { const node = document.getElementById('worldStatus'); if (node) node.textContent = 'LADEFEHLER: ' + String(event.reason); });
   </script>
-  <script type="module" src="./js/main.js?v=flight-parachute-road-1"></script>
+  <script type="module" src="./js/main.js?v=world-city-firstperson-3"></script>
 </body>
 </html>
