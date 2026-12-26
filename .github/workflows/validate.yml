@@ -16,3 +16,5 @@ jobs:
         run: |
           node --check js/main.js
           node --check js/city-world.js
+          node --check js/airport.js
+          node --check js/world-details.js
