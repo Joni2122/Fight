@@ -52,3 +52,13 @@ The crash system is an arcade approximation, not a real-world aircraft damage mo
 ## PC rendering profile
 
 The renderer now uses ACES filmic tone mapping, sRGB output, soft shadow maps and a higher adaptive device-pixel-ratio cap. This improves lighting and image presentation, but it is not photorealistic: the project still needs authored high-resolution textures, detailed aircraft/environment models, reflection probes and extensive performance testing to approach that level.
+
+
+## Start on Windows
+
+1. Download the repository as a ZIP and extract it.
+2. Double-click `START-SKYBOUND-WINDOWS.bat`.
+3. The launcher starts a local HTTP server and opens `http://localhost:8000` in the browser.
+4. Keep the command window open while playing; press Ctrl+C there to stop the server.
+
+Python 3 with the Windows `py` launcher is required. Opening `index.html` directly as a file is not recommended because the game loads its world data with fetch requests.
