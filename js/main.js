@@ -2,7 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/loaders/GLTFLoader.js';
 import { createWalker } from './character.js';
 import { createBakery, createHome } from './places.js';
-import { createHandcraftedWorld } from './world-map.js?v=a38d122-fix2';
+import { createHandcraftedWorld } from './world-map.js?v=25e75ac-fix3';
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $('#gameCanvas');

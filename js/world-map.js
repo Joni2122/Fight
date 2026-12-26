@@ -16,7 +16,8 @@ export function createHandcraftedWorld(THREE, scene) {
     wood: new THREE.MeshStandardMaterial({ color: 0x76583b, roughness: 1 }),
     trunk: new THREE.MeshStandardMaterial({ color: 0x60462f, roughness: 1 })
   };
-  const facadeMaterials = [0xc5bca9, 0xb4b9b4, 0xd5c8b3, 0x9daeb2, 0xb6a28e, 0x879a9d, 0xd2d0c4].map(color => new THREE.MeshStandardMaterial({ color, roughness: .9 }));
+  const facadeColors = [0xc5bca9, 0xb4b9b4, 0xd5c8b3, 0x9daeb2, 0xb6a28e, 0x879a9d, 0xd2d0c4];
+  const facadeMaterials = facadeColors.map(color => new THREE.MeshStandardMaterial({ color, roughness: .9 }));
   const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
   const dummy = new THREE.Object3D();
   function hash(x, z, n = 0) {
