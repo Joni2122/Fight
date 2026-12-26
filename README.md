@@ -39,3 +39,16 @@ The crash system is an arcade approximation, not a real-world aircraft damage mo
 - Animated afterburner exhaust flames when boost is active.
 - Three visible landing-gear wheels and struts on the player jet.
 - Crash debris and smoke are spawned as independent scene objects and cleaned up after their lifetime.
+
+
+## Procedural city rendering and aircraft/building collisions
+
+- City blocks are generated deterministically from the 50,000 world records' `cityDensity`, biome and elevation fields.
+- Buildings have varied footprints, heights, roof details and glass facade bands.
+- City chunks stream with terrain chunks and are removed outside the active area.
+- Building AABBs are tested against the aircraft position; a high-speed impact triggers the aircraft crash sequence.
+- Shared city materials are retained while streamed building geometry is disposed.
+
+## PC rendering profile
+
+The renderer now uses ACES filmic tone mapping, sRGB output, soft shadow maps and a higher adaptive device-pixel-ratio cap. This improves lighting and image presentation, but it is not photorealistic: the project still needs authored high-resolution textures, detailed aircraft/environment models, reflection probes and extensive performance testing to approach that level.
