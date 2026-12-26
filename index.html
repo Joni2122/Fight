@@ -9,4 +9,5 @@
 window.addEventListener('error',function(e){const s=document.getElementById('worldStatus');if(s){s.textContent='SPIELFEHLER: '+(e.message||'JavaScript konnte nicht geladen werden');s.style.color='#ff8b7d'}});
 window.addEventListener('unhandledrejection',function(e){const s=document.getElementById('worldStatus');if(s){s.textContent='LADEFEHLER: '+String(e.reason||'Unbekannter Fehler');s.style.color='#ff8b7d'}});
 </script>
-<script type="module" src="./js/main.js"></script></body></html>
+<script type="module" src="./js/main.js"></script>
+<script src="./js/fallback-flight.js"></script></body></html>
