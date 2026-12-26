@@ -62,3 +62,8 @@ The renderer now uses ACES filmic tone mapping, sRGB output, soft shadow maps an
 4. Keep the command window open while playing; press Ctrl+C there to stop the server.
 
 Python 3 with the Windows `py` launcher is required. Opening `index.html` directly as a file is not recommended because the game loads its world data with fetch requests.
+
+
+## World startup (current implementation)
+
+The game no longer waits for the ten remote JSONL metadata files before becoming playable. It generates nearby terrain tiles and city chunks locally as soon as the JavaScript module starts, then streams further chunks while flying. The JSONL files in `data/` are metadata samples for the larger world dataset; they are not prebuilt 3D terrain or building models. If a browser-side JavaScript error occurs, the loading panel displays the error instead of remaining on the loading message.
