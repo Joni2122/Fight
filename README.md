@@ -1,31 +1,21 @@
 # SKYBOUND — Arcade Flight
 
-A browser-based 3D arcade flight prototype built with Three.js.
+Browserbasiertes 3D-Arcade-Flugspiel mit Three.js.
 
-## Run it
-Publish the repository with GitHub Pages (Settings → Pages → Deploy from a branch → main / root), then open the Pages URL. The Three.js module is loaded from jsDelivr, so an internet connection is required.
+## Start
+Repository mit GitHub Pages veröffentlichen (Settings → Pages → Deploy from a branch → main / root). Three.js wird über jsDelivr geladen; Internet ist erforderlich.
 
-## Controls
-- **W / S** or **Arrow Up / Down**: pitch up/down
-- **A / D** or **Arrow Left / Right**: roll
-- **Q / E**: yaw
-- **Shift**: boost
-- **Ctrl / Alt**: reduce/increase throttle
-- **Space**: forward energy cannon
-- **F**: lock the nearest target in front and launch a homing arcade missile
-- **1–4**: select one of four aircraft paint/performance presets
-- **Esc**: return to the menu
+## Funktionen
+- 3D-Jet mit vier auswählbaren Lackierungs-/Leistungsprofilen (Tasten 1–4)
+- Arcade-Flugsteuerung mit Pitch, Roll, Gieren, Schub und einfacher Auftriebs-/Schwerkraftwirkung
+- 10 Trainingsdrohnen, Trefferpunkte, Respawn und Punktestand
+- Energiewaffe (Space) und gelenkte Arcade-Rakete (F)
+- Fußmodus mit Ein-/Aussteigen (E) und einfacher Laufsteuerung
+- Touch-Steuerung auf Mobilgeräten; Querformat empfohlen
+- 50.000 Welt-Tile-Datensätze werden aus zehn JSONL-Dateien geladen und in nachladbare Gelände-Chunks umgewandelt; Biome und Höhenwerte färben/formen das Terrain.
 
-## Included
-- Three.js 3D flight scene, follow camera, terrain, and procedural city blocks
-- Four selectable aircraft presets
-- Training drone targets with hit points, respawns, and score
-- Energy cannon and homing arcade missile system
-- 50,000 deterministic procedural world-tile records in ten JSONL data files under `data/`
-- Responsive page layout and keyboard controls
+## Steuerung
+W/S oder Pfeile: Pitch / zu Fuß vor-zurück · A/D: Rollen / zu Fuß drehen · Q/E: Gieren (E schaltet am Boden/zu Fuß um) · Shift: Boost · Ctrl/Alt: Schubstufen · Space: Energiewaffe · F: Rakete · 1–4: Flugzeugprofil · Esc: Pause-Menü.
 
-## World tile data
-The ten files `data/world-tiles-01.jsonl` through `data/world-tiles-10.jsonl` contain 5,000 records each (50,000 total). Each line is a separate JSON object with coordinates, seed, biome, elevation, roughness, water flag, city density, and a point-of-interest hint. These are procedural world metadata records, not 50,000 lines of hand-written gameplay code.
-
-## Prototype limitations
-This is an early prototype, not a finished AAA simulator. The world data is not yet streamed into a full geometry-clipmap terrain system. Walking mode, detailed cockpit instruments, proper mobile touch flight controls, sound, richer missions, and extensive aircraft models still need implementation and testing. Combat is fictional arcade gameplay against training drones.
+## Hinweise
+Die Weltdaten decken den mitgelieferten Datensatzbereich ab; außerhalb davon erzeugt das Spiel einfaches Standardgelände. Das ist ein spielbarer Ausbau-Prototyp, kein vollwertiger Flugsimulator: Cockpit, detaillierte Flugzeugmodelle, Missionen, Audio, KI-Gegner und echte Multiplayer-Funktionen sind noch nicht enthalten. Kampf ist rein fiktionales Arcade-Gameplay gegen Trainingsdrohnen.
