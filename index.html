@@ -5,4 +5,8 @@
 <div id="hud"><div class="hudbox top">SKYBOUND <span style="color:#67dfff">/// FLIGHT OPS</span></div><div class="hudbox stats">SPD <b id="speed">000</b> KM/H<br>ALT <b id="alt">000</b> M<br>HDG <b id="heading">000</b>°<br>SCORE <b id="score">0</b><br><b id="mode">JET</b></div><div class="aim"></div><div class="hudbox bottom">W/S PITCH · A/D ROLL · Q/E YAW<br>SHIFT BOOST · SPACE FIRE · F MISSILE · E EXIT</div></div>
 <div id="touchControls" aria-label="Touch-Steuerung"><div class="touch-cluster"><button data-key="KeyW">▲</button><div class="touch-line"><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div></div><div class="touch-cluster right"><button data-key="ShiftLeft">BOOST</button><button data-key="Space">FIRE</button><button data-key="KeyF">MISSILE</button><button data-key="KeyE">JET / WALK</button></div></div>
 <section id="pause" class="panel hidden"><div class="eyebrow">FLIGHT PAUSED</div><h1>PAUSE</h1><p>Die Simulation ist angehalten.</p><button id="resume" class="primary">WEITERFLIEGEN</button></section>
+<script>
+window.addEventListener('error',function(e){const s=document.getElementById('worldStatus');if(s){s.textContent='SPIELFEHLER: '+(e.message||'JavaScript konnte nicht geladen werden');s.style.color='#ff8b7d'}});
+window.addEventListener('unhandledrejection',function(e){const s=document.getElementById('worldStatus');if(s){s.textContent='LADEFEHLER: '+String(e.reason||'Unbekannter Fehler');s.style.color='#ff8b7d'}});
+</script>
 <script type="module" src="./js/main.js"></script></body></html>
