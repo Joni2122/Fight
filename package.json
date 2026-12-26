@@ -1,0 +1,7 @@
+{
+  "name": "skybound-arcade-flight",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A browser-based 3D arcade flight prototype using Three.js."
+}
