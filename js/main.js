@@ -10,6 +10,7 @@ const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.outputColorSpace=THREE.SRGBColorSpace;
 scene.add(new THREE.HemisphereLight(0xd8efff,0x3b4b42,2.1));const sun=new THREE.DirectionalLight(0xffefcf,2.2);sun.position.set(-500,1200,400);scene.add(sun);
 const mat=(c,m=0,r=.65)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
+const waterMaterial=new THREE.MeshStandardMaterial({color:0x397e9c,metalness:.2,roughness:.22,transparent:true,opacity:.78});waterMaterial.userData.shared=true;const waterGeometry=new THREE.PlaneGeometry(TILE*CHUNK,TILE*CHUNK);waterGeometry.userData.shared=true;
 const jetMaterials={body:mat(0x9baeb9,.7,.28),dark:mat(0x1c2d3a,.45,.4),glass:new THREE.MeshStandardMaterial({color:0x53b9d8,metalness:.5,roughness:.12,transparent:true,opacity:.8}),glow:new THREE.MeshBasicMaterial({color:0x57dfff,transparent:true,opacity:.5})};
 function buildJetModel(color=0x9baeb9,scale=1){
  const g=new THREE.Group(),body=jetMaterials.body.clone();body.color.setHex(color);g.userData.bodyMaterial=body;
@@ -49,7 +50,7 @@ function makeChunk(cx,cz){
  for(let z=0;z<=segments;z++)for(let x=0;x<=segments;x++){const wx=cx*CHUNK*TILE+x/segments*CHUNK*TILE,wz=cz*CHUNK*TILE+z/segments*CHUNK*TILE,h=sampleHeight(wx,wz);positions.push(x/segments*CHUNK*TILE,h,z/segments*CHUNK*TILE);const c=colorForHeight(h,wx,wz);colors.push(c.r,c.g,c.b)}
  for(let z=0;z<segments;z++)for(let x=0;x<segments;x++){const a=z*(segments+1)+x,b=a+1,c=a+segments+1,d=c+1;indices.push(a,c,b,b,c,d)}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();
- const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));mesh.position.set(cx*CHUNK*TILE,0,cz*CHUNK*TILE);scene.add(mesh);
+ const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));mesh.position.set(cx*CHUNK*TILE,0,cz*CHUNK*TILE);const water=new THREE.Mesh(waterGeometry,waterMaterial);water.rotation.x=-Math.PI/2;water.position.set(CHUNK*TILE/2,4,CHUNK*TILE/2);mesh.add(water);scene.add(mesh);
  const id=cx+','+cz,city=createCityChunk(cx,cz,world,TILE,CHUNK);scene.add(city.group);activeCities.set(id,city);
  const details=createWorldDetails(cx,cz,TILE,CHUNK,sampleHeight);scene.add(details.group);activeDetails.set(id,details);
  const airport=createAirportChunk(cx,cz,TILE,CHUNK,sampleHeight);if(airport){scene.add(airport.group);activeAirports.set(id,airport)}
