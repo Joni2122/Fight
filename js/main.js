@@ -80,8 +80,8 @@ function fitAircraft(source) {
   model.scale.setScalar(length > 0 ? 34 / length : 1);
   const fitted = new THREE.Box3().setFromObject(model);
   model.position.y -= fitted.min.y;
-  // The downloaded jet meshes use +Z as their nose direction; the simulator flies along -Z.
-  model.rotation.y = Math.PI;
+  // Keep the model's nose aligned with the simulator's forward axis (-Z).
+  model.rotation.y = 0;
   model.traverse((object) => {
     if (object.isMesh) {
       object.castShadow = true;
@@ -323,7 +323,7 @@ function interact() {
     }
     mode = 'walk';
     walker.group.visible = true;
-    walker.group.position.set(aircraftRoot.position.x + 7, ground - .06, aircraftRoot.position.z + 4);
+    walker.group.position.set(aircraftRoot.position.x + 20, ground - .06, aircraftRoot.position.z + 4);
     walkerYaw = heading;
     walkerSpeed = 0;
     toast('Ausgestiegen. Du kannst jetzt den Flughafen erkunden.');
@@ -342,7 +342,7 @@ function interact() {
     currentVehicle = null;
     mode = 'walk';
     walker.group.visible = true;
-    walker.group.position.set(car.group.position.x + 3.2, world.heightAt(car.group.position.x + 3.2, car.group.position.z) - .06, car.group.position.z);
+    walker.group.position.set(car.group.position.x + 4.2, world.heightAt(car.group.position.x + 4.2, car.group.position.z) - .06, car.group.position.z);
     walkerYaw = car.yaw;
     toast('Du bist ausgestiegen.');
     updateModeUI();
@@ -370,7 +370,7 @@ function interact() {
     return;
   }
 
-  if (distanceXZ(walker.group.position, aircraftRoot.position) < 14) {
+  if (distanceXZ(walker.group.position, aircraftRoot.position) < 27) {
     const ground = world.heightAt(aircraftRoot.position.x, aircraftRoot.position.z);
     if (aircraftRoot.position.y - ground < 9 && speed < 5) {
       mode = 'flight';
@@ -419,7 +419,7 @@ function nearestInteractionText() {
   if (insidePlace) return 'E — ' + insidePlace.name.toUpperCase() + ' VERLASSEN';
   const carCheck = nearestVehicle(walker.group.position);
   if (carCheck.vehicle && carCheck.distance < 7.5) return 'E — AUTO EINSTEIGEN';
-  if (distanceXZ(walker.group.position, aircraftRoot.position) < 14) return 'E — FLUGZEUG BESTEIGEN';
+  if (distanceXZ(walker.group.position, aircraftRoot.position) < 27) return 'E — FLUGZEUG BESTEIGEN';
   const placeCheck = nearestPlace(walker.group.position);
   if (placeCheck.place && placeCheck.distance < 13) return 'E — ' + placeCheck.place.name.toUpperCase() + ' BETRETEN';
   return '';
