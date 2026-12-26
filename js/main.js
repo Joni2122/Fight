@@ -78,7 +78,7 @@ const clouds=[];const cloudMat=new THREE.MeshStandardMaterial({color:0xf2f6f7,ro
 function lockMouse(){if(!paused&&!crashed)canvas.requestPointerLock?.()}
 canvas.addEventListener('click',lockMouse);
 document.addEventListener('pointerlockchange',()=>{mouseSteer=document.pointerLockElement===canvas;toast(mouseSteer?'MAUSSTEUERUNG AKTIV · ESC ZUM FREIGEBEN':'MAUS FREI')});
-document.addEventListener('mousemove',e=>{if(!mouseSteer)return;mouseRoll=THREE.MathUtils.clamp(mouseRoll+e.movementX*.0022,-.8,.8);mousePitch=THREE.MathUtils.clamp(mousePitch+e.movementY*.0018,-.55,.55)});
+document.addEventListener('mousemove',e=>{if(!mouseSteer)return;mouseRoll=THREE.MathUtils.clamp(mouseRoll+e.movementX*.0022,-.8,.8);mousePitch=THREE.MathUtils.clamp(mousePitch-e.movementY*.0018,-.55,.55)});
 function damageUI(){const v=$('#healthValue'),b=$('#healthBar');if(v)v.textContent=Math.round(health);if(b){b.style.width=health+'%';b.style.background=health<30?'#ff604f':health<60?'#ffc45c':'#63e6a4'}}
 function crash(reason){if(crashed)return;crashed=true;paused=true;$('#crashMessage').textContent=reason;$('#crashStats').textContent='Punktzahl '+score+' · Geschwindigkeit '+Math.round(speed*3.6)+' km/h';$('#crashOverlay').classList.remove('hidden');document.exitPointerLock?.();toast('FLUG BEENDET')}
 function reset(){crashed=false;paused=false;health=100;speed=85;heading=pitch=roll=0;jet.position.set(384,sampleHeight(384,620)+10,620);jet.rotation.set(0,0,0);lastY=jet.position.y;$('#crashOverlay').classList.add('hidden');$('#menu').classList.add('hidden');damageUI()}
@@ -87,8 +87,8 @@ function update(dt){
  // Mouse displacement is spring-centred so a long session never gets stuck at full deflection.
  mouseRoll=THREE.MathUtils.damp(mouseRoll,0,.7,dt);mousePitch=THREE.MathUtils.damp(mousePitch,0,.7,dt);
  const accel=(keys.has('KeyR')||keys.has('Equal')||keys.has('NumpadAdd')?1:0)-(keys.has('KeyF')||keys.has('Minus')||keys.has('NumpadSubtract')?1:0);speed=THREE.MathUtils.clamp(speed+accel*48*dt-(accel===0&&!keys.has('ShiftLeft')&&!keys.has('ShiftRight')?1.5*dt:0),0,aircraft[aircraftIndex][2]);if(keys.has('ShiftLeft')||keys.has('ShiftRight'))speed=Math.min(aircraft[aircraftIndex][2],speed+55*dt);
- const pi=mouseSteer?mousePitch:(keys.has('ArrowDown')||keys.has('KeyS')?1:0)-(keys.has('ArrowUp')||keys.has('KeyW')?1:0),ri=mouseSteer?mouseRoll:(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)-(keys.has('KeyD')||keys.has('ArrowRight')?1:0),yi=(keys.has('KeyQ')?1:0)-(keys.has('KeyE')?1:0);
- pitch=THREE.MathUtils.damp(pitch,pi*.55,2.4,dt);roll=THREE.MathUtils.damp(roll,ri*.82,3,dt);heading+=yi*dt*.55+Math.sin(roll)*dt*.48;jet.rotation.order='YXZ';jet.rotation.set(pitch,heading,roll);
+ const pi=mouseSteer?mousePitch:(keys.has('ArrowDown')||keys.has('KeyS')?1:0)-(keys.has('ArrowUp')||keys.has('KeyW')?1:0),ri=mouseSteer?mouseRoll:(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0),yi=(keys.has('KeyQ')?1:0)-(keys.has('KeyE')?1:0);
+ pitch=THREE.MathUtils.damp(pitch,pi*.55,2.4,dt);roll=THREE.MathUtils.damp(roll,ri*.82,3,dt);heading+=yi*dt*.55-Math.sin(roll)*dt*.48;jet.rotation.order='YXZ';jet.rotation.set(pitch,heading,roll);
  const forward=new THREE.Vector3(0,0,-1).applyQuaternion(jet.quaternion);jet.position.addScaledVector(forward,speed*dt);const lift=(speed/230)*Math.max(0,Math.cos(pitch))*.75;jet.position.y+=(pi*speed*.5+lift-.52)*dt;
  const ground=sampleHeight(jet.position.x,jet.position.z);if(jet.position.y<=ground+5){if(isOnRunway(jet.position)){jet.position.y=ground+5;if(speed<112)speed=Math.max(0,speed-25*dt)}else crash('Bodenkontakt · Geschwindigkeit und Flughöhe prüfen.')}
  lastY=jet.position.y;
