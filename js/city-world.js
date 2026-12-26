@@ -8,6 +8,7 @@ const lineMat=new THREE.MeshBasicMaterial({color:0xe9dfbd});
 const trunkMat=new THREE.MeshStandardMaterial({color:0x584331,roughness:1});
 const leafMats=[0x294e37,0x386342,0x496d43,0x607a48].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1}));
 const detailMat=new THREE.MeshStandardMaterial({color:0x45535b,metalness:.45,roughness:.55});
+for(const m of [glass,roofMat,roadMat,lineMat,trunkMat,detailMat,...leafMats])m.userData.shared=true;
 const dummy=new THREE.Object3D();
 function rand(seed){let x=seed|0;x^=x<<13;x^=x>>>17;x^=x<<5;return(x>>>0)/4294967295}
 function hash(x,z,n=0){return Math.imul((x+8192)|0,374761393)^Math.imul((z+8192)|0,668265263)^Math.imul(n+1,1442695041)}
