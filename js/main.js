@@ -12,7 +12,7 @@ scene.add(new THREE.HemisphereLight(0xd8efff,0x3b4b42,2.1));const sun=new THREE.
 const mat=(c,m=0,r=.65)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
 const jetMaterials={body:mat(0x9baeb9,.7,.28),dark:mat(0x1c2d3a,.45,.4),glass:new THREE.MeshStandardMaterial({color:0x53b9d8,metalness:.5,roughness:.12,transparent:true,opacity:.8}),glow:new THREE.MeshBasicMaterial({color:0x57dfff,transparent:true,opacity:.5})};
 function buildJetModel(color=0x9baeb9,scale=1){
- const g=new THREE.Group(),body=jetMaterials.body.clone();body.color.setHex(color);
+ const g=new THREE.Group(),body=jetMaterials.body.clone();body.color.setHex(color);g.userData.bodyMaterial=body;
  const add=(geo,material,pos,rot=[0,0,0],s=[1,1,1])=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);m.rotation.set(...rot);m.scale.set(...s);g.add(m);return m};
  // Fuselage, nose, swept wings, twin tails, engine nacelles and canopy.
  add(new THREE.CylinderGeometry(.52,.76,10.5,14),body,[0,0,0],[Math.PI/2,0,0]);
@@ -28,18 +28,20 @@ function buildJetModel(color=0x9baeb9,scale=1){
 }
 const jet=buildJetModel();scene.add(jet);
 const aircraft=[['FALCON',0x9baeb9,430],['VIPER',0x6b8f79,390],['PHANTOM',0x77718d,470],['SPECTRE',0x252b36,450]];let aircraftIndex=0;
-function selectAircraft(n){aircraftIndex=(n+4)%4;jet.traverse(o=>{if(o.isMesh&&o.material===jetMaterials.body)o.material.color.setHex(aircraft[aircraftIndex][1])});toast('AIRCRAFT: '+aircraft[aircraftIndex][0])}
+function selectAircraft(n){aircraftIndex=(n+4)%4;jet.userData.bodyMaterial.color.setHex(aircraft[aircraftIndex][1]);toast('AIRCRAFT: '+aircraft[aircraftIndex][0])}
 const TILE=48,CHUNK=16,activeChunks=new Map(),activeCities=new Map(),activeAirports=new Map(),activeDetails=new Map(),world=new Map();
 const keys=new Set();addEventListener('keydown',e=>{keys.add(e.code);if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&document.pointerLockElement===canvas){document.exitPointerLock();return}if(e.code==='Escape'){$('#menu').classList.remove('hidden');paused=true}if(e.code.startsWith('Digit')&&+e.code.slice(5)>=1&&+e.code.slice(5)<=4)selectAircraft(+e.code.slice(5)-1)});addEventListener('keyup',e=>keys.delete(e.code));
 let toastTimer;function toast(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;left:50%;top:18%;transform:translateX(-50%);padding:10px 18px;background:#08263be8;border:1px solid #6be4ff;border-radius:8px;color:white;z-index:10;pointer-events:none';document.body.append(el)}el.textContent=t;el.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.opacity=0,1500)}
 const status=$('#worldStatus');let worldReady=false,frame=0;
-function sampleHeight(x,z){
+function rawHeight(x,z){
  const broad=Math.sin(x*.0011+Math.sin(z*.0007)*1.8)*Math.cos(z*.001)*115;
  const hills=Math.sin(x*.0024+z*.0014)*Math.cos(z*.0027-x*.001)*52;
  const ridge=Math.pow(Math.max(0,Math.sin((x+z*.72)*.00043)+Math.cos((z-x*.38)*.00031)*.55),2)*480;
  const detail=Math.sin(x*.009+Math.cos(z*.007))*Math.cos(z*.011)*7;
  return Math.max(3,25+broad+hills+ridge+detail);
 }
+const runwayBase=rawHeight(384,384);
+function sampleHeight(x,z){if(Math.abs(x-384)<48&&Math.abs(z-384)<340)return runwayBase;return rawHeight(x,z)}
 function tileAt(x,z){const k=x+','+z;if(!world.has(k)){const n=Math.abs(Math.sin(x*127.1+z*311.7)*43758.5453)%1,h=sampleHeight((x+.5)*TILE,(z+.5)*TILE);world.set(k,{x,z,elevation:h/.035,water:n<.055,biome:h>330?'snow':h>235?'alpine':n<.055?'ocean':n>.78?'forest':n<.28?'desert':'plains',cityDensity:h<210&&n>.72?Math.min(.9,(n-.72)*4):0,roughness:.2+n*.7})}return world.get(k)}
 function colorForHeight(h,x,z){if(h>350)return new THREE.Color(0xe9f0f3);if(h>270)return new THREE.Color(0xb9c8ce);if(h>190)return new THREE.Color(0x747f7c);if(Math.abs(Math.sin(x*.00055+z*.00035))<.035)return new THREE.Color(0x3c7890);if(h<70)return new THREE.Color(0x9b9567);return new THREE.Color(0x688454)}
 function makeChunk(cx,cz){
@@ -83,11 +85,11 @@ function update(dt){
  frame++;if(paused||crashed)return;
  // Mouse displacement is spring-centred so a long session never gets stuck at full deflection.
  mouseRoll=THREE.MathUtils.damp(mouseRoll,0,.7,dt);mousePitch=THREE.MathUtils.damp(mousePitch,0,.7,dt);
- const accel=(keys.has('KeyR')||keys.has('Equal')||keys.has('NumpadAdd')?1:0)-(keys.has('KeyF')||keys.has('Minus')||keys.has('NumpadSubtract')?1:0);speed=THREE.MathUtils.clamp(speed+accel*48*dt-(keys.has('ShiftLeft')||keys.has('ShiftRight')?-0:12*dt),0,aircraft[aircraftIndex][2]);if(keys.has('ShiftLeft')||keys.has('ShiftRight'))speed=Math.min(aircraft[aircraftIndex][2],speed+55*dt);
+ const accel=(keys.has('KeyR')||keys.has('Equal')||keys.has('NumpadAdd')?1:0)-(keys.has('KeyF')||keys.has('Minus')||keys.has('NumpadSubtract')?1:0);speed=THREE.MathUtils.clamp(speed+accel*48*dt-(accel===0&&!keys.has('ShiftLeft')&&!keys.has('ShiftRight')?1.5*dt:0),0,aircraft[aircraftIndex][2]);if(keys.has('ShiftLeft')||keys.has('ShiftRight'))speed=Math.min(aircraft[aircraftIndex][2],speed+55*dt);
  const pi=mouseSteer?mousePitch:(keys.has('ArrowDown')||keys.has('KeyS')?1:0)-(keys.has('ArrowUp')||keys.has('KeyW')?1:0),ri=mouseSteer?mouseRoll:(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)-(keys.has('KeyD')||keys.has('ArrowRight')?1:0),yi=(keys.has('KeyQ')?1:0)-(keys.has('KeyE')?1:0);
  pitch=THREE.MathUtils.damp(pitch,pi*.55,2.4,dt);roll=THREE.MathUtils.damp(roll,ri*.82,3,dt);heading+=yi*dt*.55+Math.sin(roll)*dt*.48;jet.rotation.order='YXZ';jet.rotation.set(pitch,heading,roll);
  const forward=new THREE.Vector3(0,0,-1).applyQuaternion(jet.quaternion);jet.position.addScaledVector(forward,speed*dt);const lift=(speed/230)*Math.max(0,Math.cos(pitch))*.75;jet.position.y+=(pi*speed*.5+lift-.52)*dt;
- const ground=sampleHeight(jet.position.x,jet.position.z);if(jet.position.y<=ground+5){if(isOnRunway(jet.position)&&speed<112){jet.position.y=ground+5;speed=Math.max(0,speed-25*dt)}else crash('Bodenkontakt · Geschwindigkeit und Flughöhe prüfen.')}
+ const ground=sampleHeight(jet.position.x,jet.position.z);if(jet.position.y<=ground+5){if(isOnRunway(jet.position)){jet.position.y=ground+5;if(speed<112)speed=Math.max(0,speed-25*dt)}else crash('Bodenkontakt · Geschwindigkeit und Flughöhe prüfen.')}
  lastY=jet.position.y;
  for(const city of activeCities.values())for(const b of city.colliders){if(jet.position.x>b.min.x-5&&jet.position.x<b.max.x+5&&jet.position.z>b.min.z-5&&jet.position.z<b.max.z+5&&jet.position.y>b.min.y-4&&jet.position.y<b.max.y+5)crash('Gebäudekollision')}
  if(crashed)return;
