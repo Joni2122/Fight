@@ -139,7 +139,7 @@ export function createBakery(THREE, x, y, z) {
     kind: 'bakery', name: 'Bäckerei', group, doorPivot, doorOpen: false,
     doorPosition: new THREE.Vector3(x, y, z + 7.5),
     outsidePosition: new THREE.Vector3(x, y, z + 9.5),
-    insidePosition: new THREE.Vector3(x, y + .05, z + 3.8),
+    insidePosition: new THREE.Vector3(x, y + .24, z + 3.8),
     bounds: { minX: x - 7.3, maxX: x + 7.3, minZ: z - 5.8, maxZ: z + 5.7 }
   };
 }
@@ -173,7 +173,7 @@ export function createHome(THREE, x, y, z) {
     kind: 'home', name: 'Haus', group, doorPivot, doorOpen: false,
     doorPosition: new THREE.Vector3(x, y, z + 6.3),
     outsidePosition: new THREE.Vector3(x, y, z + 8.2),
-    insidePosition: new THREE.Vector3(x, y + .05, z + 3.0),
+    insidePosition: new THREE.Vector3(x, y + .185, z + 3.0),
     bounds: { minX: x - 5.8, maxX: x + 5.8, minZ: z - 4.8, maxZ: z + 4.7 }
   };
 }

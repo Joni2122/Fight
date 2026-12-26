@@ -183,7 +183,7 @@ function makeCar(index) {
 
 const vehicles = world.carSpawns.map((spawn, index) => {
   const group = makeCar(index);
-  group.position.set(spawn.x, world.heightAt(spawn.x, spawn.z), spawn.z);
+  group.position.set(spawn.x, world.heightAt(spawn.x, spawn.z) - .05, spawn.z);
   group.rotation.y = spawn.yaw;
   scene.add(group);
   return { group, speed: 0, yaw: spawn.yaw, occupied: false, index };
@@ -323,7 +323,7 @@ function interact() {
     }
     mode = 'walk';
     walker.group.visible = true;
-    walker.group.position.set(aircraftRoot.position.x + 7, ground + .03, aircraftRoot.position.z + 4);
+    walker.group.position.set(aircraftRoot.position.x + 7, ground - .06, aircraftRoot.position.z + 4);
     walkerYaw = heading;
     walkerSpeed = 0;
     toast('Ausgestiegen. Du kannst jetzt den Flughafen erkunden.');
@@ -342,7 +342,7 @@ function interact() {
     currentVehicle = null;
     mode = 'walk';
     walker.group.visible = true;
-    walker.group.position.set(car.group.position.x + 3.2, world.heightAt(car.group.position.x + 3.2, car.group.position.z) + .03, car.group.position.z);
+    walker.group.position.set(car.group.position.x + 3.2, world.heightAt(car.group.position.x + 3.2, car.group.position.z) - .06, car.group.position.z);
     walkerYaw = car.yaw;
     toast('Du bist ausgestiegen.');
     updateModeUI();
@@ -446,7 +446,7 @@ function updateWalking(dt) {
     if (nextX >= b.minX + .55 && nextX <= b.maxX - .55) current.x = nextX;
     if (nextZ >= b.minZ + .55 && nextZ <= b.maxZ - .55) current.z = nextZ;
   }
-  current.y = insidePlace ? insidePlace.insidePosition.y : world.heightAt(current.x, current.z) + .035;
+  current.y = insidePlace ? insidePlace.insidePosition.y : world.heightAt(current.x, current.z) - .06;
   walker.group.rotation.y = walkerYaw;
   walkTime += dt;
   walker.update(dt, Math.abs(walkerSpeed), walkTime);
@@ -476,7 +476,7 @@ function updateDriving(dt) {
   } else {
     car.speed = 0;
   }
-  car.group.position.y = world.heightAt(car.group.position.x, car.group.position.z);
+  car.group.position.y = world.heightAt(car.group.position.x, car.group.position.z) - .05;
   car.group.rotation.y = car.yaw;
 
   const back = new THREE.Vector3(Math.sin(car.yaw) * 8.5, 4.2, Math.cos(car.yaw) * 8.5);

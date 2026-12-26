@@ -67,7 +67,7 @@ export function createHandcraftedWorld(THREE, scene) {
       const x = bounds.minX + width * ix / divisions;
       const z = bounds.minZ + depth * iz / divisions;
       const h = heightAt(x, z);
-      positions.push(x, h - .15, z);
+      positions.push(x, h, z);
       const n = hash(Math.floor(x / 45), Math.floor(z / 45));
       let color;
       if (h > 220) color = new THREE.Color(0x697b69);
@@ -98,7 +98,7 @@ export function createHandcraftedWorld(THREE, scene) {
   for (let i = 0; i <= riverSteps; i++) {
     const z = bounds.minZ + (depth * i / riverSteps);
     const centerX = 2500 + Math.sin(z * .00082) * 270 + Math.sin(z * .0021) * 55;
-    const y = Math.max(2, heightAt(centerX, z) + 9);
+    const y = Math.max(2, heightAt(centerX, z) + .5);
     riverPositions.push(centerX - 42, y, z, centerX + 42, y, z);
     if (i < riverSteps) {
       const a = i * 2;
@@ -144,7 +144,7 @@ export function createHandcraftedWorld(THREE, scene) {
     const dx = x2 - x1, dz = z2 - z1, length = Math.hypot(dx, dz);
     const yaw = Math.atan2(dx, dz);
     const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
-    const y = heightAt(mx, mz) + .38;
+    const y = heightAt(mx, mz) + .12;
     const road = new THREE.Mesh(new THREE.BoxGeometry(roadWidth, .3, length), materials.road);
     road.position.set(mx, y, mz);
     road.rotation.y = yaw;
