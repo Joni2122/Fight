@@ -2,13 +2,13 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
 import { createCityChunk } from './city-world.js';
 
 const $=s=>document.querySelector(s), canvas=$('#gameCanvas');
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x83b9d1);scene.fog=new THREE.Fog(0x83b9d1,1200,5200);
-const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,6500);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x83b9d1);scene.fog=new THREE.Fog(0x83b9d1,1500,5600);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,7000);
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.outputColorSpace=THREE.SRGBColorSpace;
 scene.add(new THREE.HemisphereLight(0xc9eaff,0x243b32,2));const sun=new THREE.DirectionalLight(0xfff0d2,2.1);sun.position.set(-500,900,300);sun.castShadow=false;scene.add(sun);
 const material=(c,m=0,r=.75)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
 const mats={jet:material(0x9baeb9,.7,.3),dark:material(0x172b3b,.5,.4),glass:new THREE.MeshStandardMaterial({color:0x42b9d8,metalness:.5,roughness:.12,transparent:true,opacity:.8})};
-const jet=new THREE.Group();scene.add(jet);jet.position.set(0,240,0);const engineFlames=[];
+const jet=new THREE.Group();scene.add(jet);jet.position.set(0,650,0);const engineFlames=[];
 function buildJet(){const fus=new THREE.Mesh(new THREE.CylinderGeometry(.48,.72,9,12),mats.jet);fus.rotation.x=Math.PI/2;fus.castShadow=true;jet.add(fus);const nose=new THREE.Mesh(new THREE.ConeGeometry(.48,2.6,12),mats.jet);nose.rotation.x=-Math.PI/2;nose.position.z=-5.4;jet.add(nose);const wings=new THREE.Mesh(new THREE.BoxGeometry(12,.18,2.8),mats.jet);wings.position.z=-.4;jet.add(wings);const tail=new THREE.Mesh(new THREE.BoxGeometry(4,.16,1.4),mats.dark);tail.position.set(0,.15,3.2);jet.add(tail);const fin=new THREE.Mesh(new THREE.BoxGeometry(.18,2,1.5),mats.dark);fin.position.set(0,1,3.2);jet.add(fin);const canopy=new THREE.Mesh(new THREE.SphereGeometry(.65,16,10),mats.glass);canopy.scale.set(.8,.55,2);canopy.position.set(0,.58,-1.7);jet.add(canopy);for(const x of [-.35,.35]){const glow=new THREE.PointLight(0x42dfff,1.3,18);glow.position.set(x,-.1,4.6);jet.add(glow);const flame=new THREE.Mesh(new THREE.ConeGeometry(.28,3.8,10),new THREE.MeshBasicMaterial({color:0x45dfff,transparent:true,opacity:.35,depthWrite:false}));flame.rotation.x=Math.PI/2;flame.position.set(x,-.05,6.1);jet.add(flame);engineFlames.push(flame)}const gearMat=material(0x283744,.65,.45);for(const x of [-1.4,1.4]){const strut=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,1.6,8),gearMat);strut.position.set(x,-.85,.7);jet.add(strut);const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.2,12),material(0x101820,.1,.9));wheel.rotation.z=Math.PI/2;wheel.position.set(x,-1.65,.7);jet.add(wheel)}const noseStrut=new THREE.Mesh(new THREE.CylinderGeometry(.06,.09,1.1,8),gearMat);noseStrut.position.set(0,-.8,-3.3);jet.add(noseStrut);const noseWheel=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.16,10),gearMat);noseWheel.rotation.z=Math.PI/2;noseWheel.position.set(0,-1.35,-3.3);jet.add(noseWheel)}buildJet();
 const aircraft=[['FALCON',0x9baeb9,430],['VIPER',0x6b8f79,390],['PHANTOM',0x77718d,470],['SPECTRE',0x252b36,450]];let aircraftIndex=0;
 function selectAircraft(n){aircraftIndex=(n+4)%4;jet.traverse(o=>{if(o.isMesh&&o.material===mats.jet)o.material.color.setHex(aircraft[aircraftIndex][1])});toast('AIRCRAFT: '+aircraft[aircraftIndex][0])}
@@ -72,23 +72,24 @@ function makeChunk(cx,cz,withCity=true){
 function updateTerrain(force=false){
   if(!worldReady)return;
   const tx=Math.floor(jet.position.x/(TILE*CHUNK)),tz=Math.floor(jet.position.z/(TILE*CHUNK));
-  for(let z=tz-2;z<=tz+2;z++)for(let x=tx-2;x<=tx+2;x++){
+  for(let z=tz-3;z<=tz+3;z++)for(let x=tx-3;x<=tx+3;x++){
     const id=x+','+z;
     if(!activeChunks.has(id)&&!queuedChunks.has(id)){chunkQueue.push({x,z,id});queuedChunks.add(id)}
   }
   for(const [id,m] of activeChunks){
     const [x,z]=id.split(',').map(Number);
-    if(Math.abs(x-tx)>2||Math.abs(z-tz)>2){
+    if(Math.abs(x-tx)>3||Math.abs(z-tz)>3){
       scene.remove(m);m.geometry.dispose();m.material.dispose();activeChunks.delete(id);
       const city=activeCities.get(id);
       if(city){scene.remove(city.group);city.group.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.userData.ownedMaterial&&o.material)o.material.dispose()}});activeCities.delete(id)}
     }
   }
   // Build at most one terrain/city chunk per frame to avoid freezing the browser.
+  chunkQueue.sort((a,b)=>Math.hypot(a.x-tx,a.z-tz)-Math.hypot(b.x-tx,b.z-tz));
   const next=chunkQueue.shift();
   if(next){
     queuedChunks.delete(next.id);
-    if(Math.abs(next.x-tx)<=2&&Math.abs(next.z-tz)<=2&&!activeChunks.has(next.id)){
+    if(Math.abs(next.x-tx)<=3&&Math.abs(next.z-tz)<=3&&!activeChunks.has(next.id)){
       activeChunks.set(next.id,makeChunk(next.x,next.z,Math.abs(next.x-tx)<=1&&Math.abs(next.z-tz)<=1));
     }
   }
@@ -125,7 +126,7 @@ function spawnCrashBurst(position,intensity=1){const count=Math.round(24+intensi
 for(let i=0;i<8;i++){const smoke=new THREE.Mesh(new THREE.SphereGeometry(2+Math.random()*2,8,8),new THREE.MeshBasicMaterial({color:0x454b50,transparent:true,opacity:.42,depthWrite:false}));smoke.position.copy(position).add(new THREE.Vector3((Math.random()-.5)*5,Math.random()*5,(Math.random()-.5)*5));scene.add(smoke);crashParticles.push({mesh:smoke,life:5+Math.random()*3,kind:'smoke'})}}
 function updateCrashEffects(dt){for(let i=crashParticles.length-1;i>=0;i--){const p=crashParticles[i];p.life-=dt;if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();crashParticles.splice(i,1);continue}if(p.kind==='debris'){p.mesh.position.addScaledVector(p.mesh.userData.velocity,dt);p.mesh.userData.velocity.y-=26*dt;p.mesh.rotation.x+=p.mesh.userData.spin.x*dt;p.mesh.rotation.y+=p.mesh.userData.spin.y*dt}else{p.mesh.position.y+=dt*4;p.mesh.scale.multiplyScalar(1+dt*.35);p.mesh.material.opacity=Math.min(.48,p.life*.08)}}if(shake>0)shake=Math.max(0,shake-dt*2.8)}
 function triggerCrash(reason){if(crashed)return;crashed=true;paused=false;health=0;updateDamageUI();spawnCrashBurst(jet.position,1.8);shake=2.2;jet.visible=true;$('#menu').classList.add('hidden');$('#pause').classList.add('hidden');$('#crashMessage').textContent=reason;$('#crashStats').textContent='Erreichte Punktzahl: '+score+' · Fluggeschwindigkeit: '+Math.round(speed*3.6)+' km/h';crashOverlay.classList.remove('hidden');toast('CRITICAL IMPACT')}
-function resetFlight(){crashed=false;health=100;speed=180;heading=pitch=roll=0;jet.position.set(0,240,0);jet.rotation.set(0,0,0);previousY=240;jet.visible=true;walker.visible=false;walking=false;$('#mode').textContent='JET';$('#score').textContent='0';score=0;crashOverlay.classList.add('hidden');$('#menu').classList.add('hidden');$('#pause').classList.add('hidden');paused=false;updateDamageUI()}
+function resetFlight(){crashed=false;health=100;speed=180;heading=pitch=roll=0;jet.position.set(0,650,0);jet.rotation.set(0,0,0);previousY=650;jet.visible=true;walker.visible=false;walking=false;$('#mode').textContent='JET';$('#score').textContent='0';score=0;crashOverlay.classList.add('hidden');$('#menu').classList.add('hidden');$('#pause').classList.add('hidden');paused=false;updateDamageUI()}
 function applyImpactDamage(amount,reason){if(crashed)return;health=Math.max(0,health-amount);updateDamageUI();shake=Math.min(2.4,shake+amount*.025);spawnCrashBurst(jet.position.clone(),Math.min(1.5,amount/65));toast('AIRFRAME DAMAGE -'+Math.round(amount)+'%');if(health<=0)triggerCrash(reason)}
 
 function update(dt){updateCrashEffects(dt);if(crashed)return;if(paused)return;if(walking){const move=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0),turn=(keys.has('KeyA')?1:0)-(keys.has('KeyD')?1:0);walkHeading+=turn*dt*1.8;walker.rotation.y=walkHeading;walker.position.x-=Math.sin(walkHeading)*move*dt*28;walker.position.z-=Math.cos(walkHeading)*move*dt*28;walker.position.y=Math.max(2,walker.position.y);camera.position.lerp(walker.position.clone().add(new THREE.Vector3(0,8,17).applyQuaternion(walker.quaternion)),1-Math.exp(-4*dt));camera.lookAt(walker.position.clone().add(new THREE.Vector3(0,2,-12).applyQuaternion(walker.quaternion)));$('#speed').textContent=Math.round(move*28*3.6);$('#alt').textContent=Math.round(walker.position.y*3);return}
