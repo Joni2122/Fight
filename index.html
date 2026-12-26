@@ -1,57 +1,7 @@
 <!doctype html>
-<html lang="de">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#07111e">
-  <meta name="description" content="SKYBOUND — ein frei begehbarer und befliegbarer 3D-Jet-Simulator im Browser.">
-  <title>SKYBOUND — Beyond the Horizon</title>
-  <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <link rel="stylesheet" href="./styles/main.css">
-</head>
-<body>
-  <canvas id="gameCanvas" aria-label="3D-Flugsimulator"></canvas>
-  <div id="loadingScreen" class="loading-screen">
-    <div class="loading-brand">SKY<span>BOUND</span></div>
-    <div class="loading-track"><i id="loadingProgress"></i></div>
-    <p id="loadingText">SIMULATION WIRD INITIALISIERT</p>
-  </div>
-  <div id="menuScreen" class="screen menu-screen">
-    <div class="menu-backdrop"></div>
-    <header class="topbar">
-      <div class="brand-mark"><span class="brand-symbol">✦</span> SKYBOUND <small>FLIGHT EXPERIENCE</small></div>
-      <div class="topbar-right"><span class="live-dot"></span> SANDBOX WORLD <span id="buildVersion">BUILD 5.0</span></div>
-    </header>
-    <main class="menu-layout">
-      <section class="hero-copy">
-        <p class="eyebrow">A WORLD WITHOUT A CEILING</p>
-        <h1>CHASE<br><em>THE HORIZON.</em></h1>
-        <p class="hero-description">Starte auf einer Inselbasis, steige in deinen Jet, ziehe über endlose Gebirgszüge und entdecke leuchtende Metropolen. Oder parke, steige aus und erkunde die Welt zu Fuß.</p>
-        <div class="hero-stats"><div><b>50.000</b><span>WORLD TILE RECORDS</span></div><div><b>∞</b><span>PROCEDURAL HORIZON</span></div><div><b>3D</b><span>FLY & EXPLORE</span></div></div>
-      </section>
-      <section class="hangar-panel panel-glass">
-        <div class="panel-heading"><div><p class="eyebrow">01 / YOUR AIRCRAFT</p><h2>Choose your ride</h2></div><span class="panel-index">HANGAR 01</span></div>
-        <div id="aircraftGrid" class="aircraft-grid"></div><div class="aircraft-specs" id="aircraftSpecs"></div>
-        <div class="start-row"><div class="start-note"><span class="live-dot"></span><span>FREE FLIGHT · OPEN WORLD</span></div><button id="startButton" class="button-primary">ENTER THE WORLD <span>↗</span></button></div>
-      </section>
-    </main>
-    <footer class="menu-footer"><span>SKYBOUND SIMULATION SYSTEMS</span><span>BUILT FOR THE OPEN SKY</span><span>v5.0.0 · GITHUB PAGES</span></footer>
-  </div>
-  <div id="hud" class="hud hidden">
-    <div class="hud-top-left hud-card"><b class="hud-brand">SKYBOUND <i>///</i> FLIGHT OPS</b><span id="modeLabel">AIRCRAFT / FREE FLIGHT</span></div>
-    <div class="hud-top-right hud-card"><div class="telemetry-grid"><div><span>IAS</span><b id="speedValue">000</b><small>KM/H</small></div><div><span>ALT</span><b id="altitudeValue">0000</b><small>M</small></div><div><span>HDG</span><b id="headingValue">000</b><small>DEG</small></div><div><span>V/S</span><b id="verticalValue">+000</b><small>M/S</small></div></div></div>
-    <div class="hud-center"><div class="reticle"></div><div id="missionBanner" class="mission-banner">FREE FLIGHT · EXPLORE THE WORLD</div><div id="targetLabel" class="target-label"></div></div>
-    <div class="hud-bottom-left hud-card"><div class="hud-row"><span>THROTTLE</span><b id="throttleValue">00%</b></div><div class="throttle-meter"><i id="throttleMeter"></i></div><div class="hud-row"><span>ENGINE</span><b id="engineState">IDLE</b></div><div class="hud-row"><span>G-LOAD</span><b id="gValue">1.0 G</b></div></div>
-    <div class="hud-bottom-right"><div class="mini-map hud-card"><canvas id="radarCanvas" width="180" height="180"></canvas><span>NAV / LOCAL</span></div><div class="hud-actions"><button id="cameraButton" class="hud-button">CAM <b>C</b></button><button id="settingsButton" class="hud-button">SET <b>G</b></button><button id="pauseButton" class="hud-button">PAUSE <b>P</b></button><button id="exitButton" class="hud-button">MENU <b>ESC</b></button></div></div>
-    <div id="mobileFlightControls" class="mobile-flight-controls"><div class="dpad"><button data-control="pitchUp" aria-label="Nase hoch">▲</button><div><button data-control="rollLeft" aria-label="Rolle links">◀</button><button data-control="rollRight" aria-label="Rolle rechts">▶</button></div><button data-control="pitchDown" aria-label="Nase runter">▼</button></div><div class="rudder-pad"><button data-control="yawLeft">↶</button><button data-control="yawRight">↷</button></div><div class="mobile-throttle"><label for="touchThrottle">THR <b id="touchThrottleValue">45%</b></label><input id="touchThrottle" type="range" min="0" max="100" value="45"></div></div>
-    <div id="mobileWalkControls" class="mobile-walk-controls hidden"><div class="walk-pad"><button data-walk="forward">▲</button><div><button data-walk="left">◀</button><button data-walk="back">▼</button><button data-walk="right">▶</button></div></div><button data-walk="jump" class="jump-button">JUMP</button></div>
-    <div id="onFootPrompt" class="on-foot-prompt hidden">E — ENTER AIRCRAFT</div><div id="interactionAction" class="interaction-action"><button id="interactButton">EXIT AIRCRAFT <b>E</b></button></div><div id="toast" class="toast"></div>
-  </div>
-  <div id="pauseScreen" class="modal-screen hidden"><div class="modal-card panel-glass"><p class="eyebrow">SIMULATION PAUSED</p><h2>Take a breath.</h2><p>Die Welt wartet auf dich.</p><div class="modal-actions"><button id="resumeButton" class="button-primary">RESUME FLIGHT</button><button id="pauseMenuButton" class="button-secondary">MAIN MENU</button></div></div></div>
-  <div id="missionScreen" class="modal-screen hidden"><div class="modal-card panel-glass"><p class="eyebrow">FLIGHT PLAN</p><h2>Select a challenge</h2><p>Fliege durch Ringe, erkunde Sehenswürdigkeiten oder übe Start und Landung.</p><div id="missionList" class="mission-list"></div><button id="closeMissionButton" class="button-secondary full-width">BACK TO FLIGHT</button></div></div>
-  <div id="settingsScreen" class="modal-screen hidden"><div class="modal-card panel-glass"><p class="eyebrow">SIMULATION SETTINGS</p><h2>Make it yours.</h2><label class="setting-row">Graphics quality<select id="qualitySelect"><option value="high">High</option><option value="medium" selected>Balanced</option><option value="low">Performance</option></select></label><label class="setting-row">World detail<select id="detailSelect"><option value="far">Far</option><option value="normal" selected>Normal</option><option value="near">Near / Mobile</option></select></label><label class="setting-row">Sound<input id="soundToggle" type="checkbox" checked></label><button id="closeSettingsButton" class="button-primary full-width">APPLY</button></div></div>
-  <div id="rotateOverlay" class="rotate-overlay"><div class="rotate-icon">▱</div><b>ROTATE YOUR DEVICE</b><span>SKYBOUND plays best in landscape.</span></div>
-  <div id="helpPanel" class="help-panel hidden"><b>FLIGHT CONTROLS</b><span>↑ / ↓ Pitch · A / D Roll · Q / X Rudder</span><span>CTRL / ALT Throttle · SHIFT Boost · C Camera · P Pause</span><span>E Exit / Enter aircraft (on ground) · SPACE Jump on foot</span><button id="closeHelpButton">GOT IT</button></div>
-  <script type="module" src="./js/main.js"></script>
-</body>
-</html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07111e"><title>SKYBOUND — Arcade Flight</title><link rel="stylesheet" href="./styles/main.css"></head>
+<body><canvas id="gameCanvas"></canvas>
+<section id="menu" class="panel"><div class="eyebrow">SKYBOUND // ARCADE FLIGHT</div><h1>CHASE THE<br>HORIZON.</h1><p>Steuere deinen Jet durch eine prozedurale 3D-Landschaft. Weiche aus und triff die Trainingsdrohnen mit deinem Energiewerfer.</p><p><b>PC:</b> W/S oder ↑/↓ steigen/sinken · A/D rollen · Q/E gieren · SHIFT Schub · SPACE feuern.</p><p><b>Mobil:</b> Querformat empfohlen. Touch-Steuerung folgt in einem nächsten Update.</p><div class="row"><button id="start" class="primary">FLUG STARTEN</button><button id="pauseBtn">PAUSE</button><button id="reset">RESET</button></div><small>Prototyp · 3D-Jet, Stadt, Gegnerdrohnen, Trefferpunkte</small></section>
+<div id="hud"><div class="hudbox top">SKYBOUND <span style="color:#67dfff">/// FLIGHT OPS</span></div><div class="hudbox stats">SPD <b id="speed">000</b> KM/H<br>ALT <b id="alt">000</b> M<br>HDG <b id="heading">000</b>°<br>SCORE <b id="score">0</b></div><div class="aim"></div><div class="hudbox bottom">W/S PITCH · A/D ROLL · Q/E YAW<br>SHIFT BOOST · SPACE FIRE · ESC MENU</div></div>
+<section id="pause" class="panel hidden"><div class="eyebrow">FLIGHT PAUSED</div><h1>PAUSE</h1><p>Die Simulation ist angehalten.</p><button id="resume" class="primary">WEITERFLIEGEN</button></section>
+<script type="module" src="./js/main.js"></script></body></html>
