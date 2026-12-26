@@ -78,3 +78,13 @@ The game no longer waits for the ten remote JSONL metadata files before becoming
 - City placement uses the same world coordinates as terrain tiles.
 - Expensive real-time shadow maps are disabled and render pixel ratio is capped at 1.5 for lower GPU load.
 - The 2D fallback is no longer loaded by the game page; the page stays on the 3D engine.
+
+
+## Flight controls and scenery update
+
+- Mouse pointer lock controls flight attitude after clicking the canvas; Escape releases the pointer.
+- R/F change throttle, Shift boosts, and keyboard arrows/WASD remain as an alternative.
+- On-foot mode has been removed. The airport runway is aligned to the local terrain height and the aircraft starts on the runway.
+- Procedural city blocks use instanced meshes to reduce draw calls. Forests use instanced trees; roads, rail corridors, cars and occasional raised bridge structures are generated per chunk.
+- Terrain includes broader mountain ridges, high-altitude snow coloring, valleys and water surfaces. Distant chunks use reduced mesh resolution.
+- Other aircraft are non-hostile traffic/formation aircraft. This build does not implement realistic weapons or combat behavior.
