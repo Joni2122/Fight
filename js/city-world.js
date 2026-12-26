@@ -40,9 +40,7 @@ export function createCityChunk(cx,cz,world,tileSize=48,chunkSize=16){
   windows.forEach((b,i)=>{dummy.position.set(b.x,b.y,b.z);dummy.rotation.set(0,b.rot,0);dummy.scale.set(b.w,.7,.08);dummy.updateMatrix();win.setMatrixAt(i,dummy.matrix)});
   win.instanceMatrix.needsUpdate=true;group.add(win);
  }
- // City streets and tree belts: few long meshes instead of hundreds of draw calls.
- const road=new THREE.Mesh(new THREE.BoxGeometry(chunkSize*tileSize,.16,7),roadMat);road.position.set(cx*chunkSize*tileSize+chunkSize*tileSize/2,1.2,cz*chunkSize*tileSize+chunkSize*tileSize/2);group.add(road);
- const stripe=new THREE.Mesh(new THREE.BoxGeometry(chunkSize*tileSize,.05,.22),lineMat);stripe.position.set(road.position.x,1.31,road.position.z);group.add(stripe);
+ // Streets are rendered once by world-details.js to avoid duplicate road surfaces.
  const trees=[];for(let i=0;i<42;i++){const seed=hash(cx*31+i,cz*19+i,8),x=rand(seed)*chunkSize*tileSize,z=rand(seed+3)*chunkSize*tileSize,tx=cx*chunkSize+Math.floor(x/tileSize),tz=cz*chunkSize+Math.floor(z/tileSize),t=world.get(tx+','+tz);if(!t||t.water||t.biome==='desert'||t.cityDensity>.3)continue;trees.push({x:cx*chunkSize*tileSize+x,y:t.elevation*.035,z:cz*chunkSize*tileSize+z,s:3+rand(seed+5)*5,c:Math.floor(rand(seed+7)*leafMats.length)})}
  if(trees.length){const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.18,.32,1,5),trunkMat,trees.length),canopy=new THREE.InstancedMesh(new THREE.ConeGeometry(.8,2.4,6),leafMats[0],trees.length);trees.forEach((t,i)=>{dummy.position.set(t.x,t.y+t.s*.35,t.z);dummy.scale.set(t.s*.12,t.s*.7,t.s*.12);dummy.updateMatrix();trunk.setMatrixAt(i,dummy.matrix);dummy.position.set(t.x,t.y+t.s*1.1,t.z);dummy.scale.set(t.s,t.s,t.s);dummy.updateMatrix();canopy.setMatrixAt(i,dummy.matrix);canopy.setColorAt(i,new THREE.Color([0x294e37,0x386342,0x496d43,0x607a48][t.c]))});trunk.instanceMatrix.needsUpdate=true;canopy.instanceMatrix.needsUpdate=true;group.add(trunk,canopy)}
  return{group,colliders};
