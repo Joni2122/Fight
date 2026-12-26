@@ -206,6 +206,7 @@ export function createHandcraftedWorld(THREE, scene) {
 
   // Detailed mid-rise city: varied facades and rooflines, with no oversized block skyscrapers.
   const facadeColors = [0xc5bca9, 0xb4b9b4, 0xd5c8b3, 0x9daeb2, 0xb6a28e, 0x879a9d, 0xd2d0c4];
+  const facadeMaterials = facadeColors.map(color => new THREE.MeshStandardMaterial({ color, roughness: .9 }));
   const buildingRecords = [];
   const windowRecords = [];
   const bandRecords = [];
