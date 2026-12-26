@@ -1,15 +1,12 @@
-# SKYBOUND — Open World Flight & Life
+# SKYBOUND — Flight & Exploration
 
-Browserbasiertes 3D-Spiel mit Three.js. Der Schwerpunkt liegt jetzt auf friedlichem Fliegen und Erkunden statt auf Kampf.
+Browserbasiertes 3D-Spiel mit Three.js. Das Spiel konzentriert sich auf friedliches Fliegen, Fahren und Erkunden.
 
-## Spielidee
+## Welt
 
-- In einem Passagierflugzeug starten, über Hügel und Gebirge fliegen und auf einem Flughafen landen.
-- Am Boden aussteigen, als Pilot zu Fuß laufen und die Stadt erkunden.
-- Eine Bäckerei mit Innenraum, Verkaufstheke, Brot, Gebäck und aufschwingender Tür betreten.
-- Ein kleines Haus mit Wohnbereich betreten.
-- Bahnhof, Eisenbahnstrecke, Brücke, Autos, Bäume und weitere Gebäude entdecken.
-- A320 und B737 als auswählbare 3D-Flugzeugmodelle.
+Die Karte ist jetzt ein festes, zusammenhängendes Gebiet von etwa 7,2 × 7,2 Kilometern. Sie wird vollständig beim Start aufgebaut und nicht mehr in endlosen Terrain-Chunks nachgeladen. Dadurch bleibt der Boden auch beim Aussteigen und weiten Laufen vorhanden.
+
+Enthalten sind ein Flughafen mit Rollfeld und Hangars, eine Stadt mit unterschiedlich gestalteten niedrigen und mittelhohen Gebäuden, mehrere Wohngebiete, einzelne platzierte Bäume in festgelegten Waldgebieten, offene Wiesen, ein Feld, ein Fluss, ein Park, Straßen, eine Eisenbahnstrecke und ein Bahnhof.
 
 ## Steuerung
 
@@ -17,28 +14,28 @@ Browserbasiertes 3D-Spiel mit Three.js. Der Schwerpunkt liegt jetzt auf friedlic
 |---|---|
 | Maus | Fluglage steuern / zu Fuß umsehen |
 | R / F | Schub erhöhen / verringern |
-| Shift | Boost im Flug / schneller laufen |
-| W / S | Nase steuern / zu Fuß vorwärts und rückwärts |
-| A / D | Rollen / zu Fuß drehen |
+| Shift | Zusätzlicher Schub im Flug / schneller laufen |
+| W / S | Flugzeugnase / zu Fuß vorwärts und rückwärts |
+| A / D | Rollen / zu Fuß drehen / Auto lenken |
 | Q / E | Seitenruder; E interagiert am Boden |
 | 1 / 2 | A320 / B737 auswählen |
-| E | Aussteigen, Flugzeug besteigen, Gebäude betreten oder verlassen |
-| Esc | Maus freigeben / Pause |
+| E | Aussteigen, Flugzeug oder Auto besteigen, Gebäude betreten / verlassen |
+| Esc | Pause |
+
+Im Auto: W/S fahren, A/D lenken und E zum Aussteigen. Zum Aussteigen muss das Auto stehen.
 
 ## Start
 
 Das Repository über GitHub Pages veröffentlichen: Settings → Pages → Deploy from a branch → main / root. Die Seite muss über HTTP/HTTPS geladen werden; index.html nicht direkt als lokale Datei öffnen.
 
-## 3D-Assets und Lizenzen
+## 3D-Modelle und Quellen
 
-- Flugzeuge A320 und B737: [amvlab/aircraft-models](https://github.com/amvlab/aircraft-models), GLB ohne Logo, Creative Commons Attribution 4.0.
-- Häuser, Laden, Flughafen, Bahnhof, Schienen, Brücke, Wald und Autos: [kayquer/kit-cidade-lowpoly](https://github.com/kayquer/kit-cidade-lowpoly), PBR-GLB-Varianten und CC0 1.0.
-- Der Spielercharakter sowie die begehbaren Innenräume der Bäckerei und des Hauses werden in diesem Projekt prozedural erzeugt.
-
-Die vollständigen Hinweise und Links stehen zusätzlich in assets/CREDITS.md.
+- A320 und B737: [amvlab/aircraft-models](https://github.com/amvlab/aircraft-models), GLB ohne Logo, Creative Commons Attribution 4.0.
+- Spielercharakter, Fahrzeuge, Stadtgebäude, Wälder und Landschaft werden in diesem Projekt aus einzelnen 3D-Geometrien zusammengesetzt. Bäume werden innerhalb festgelegter Waldgebiete individuell positioniert; es wird kein fertiges Waldstück als Ganzes in die Karte kopiert.
+- Bäckerei und Haus haben eigene begehbare Innenräume.
 
 ## Technischer Stand
 
-Dies ist ein ausgebauter Prototyp, noch kein fertiges AAA-Spiel. Das Gelände wird prozedural erzeugt und in Chunks nachgeladen. Die Stadt enthält prozedurale Gebäude und ausgewählte echte GLB-Modelle. Die Bäckerei und das Haus besitzen begehbare Innenräume und einfache Interaktionen. Der Charakter hat eine einfache prozedurale Laufanimation.
+Die Welt ist ein handgebauter Prototyp mit fester Grenze und einer zusammenhängenden Terrain-Geometrie. Flugbewegung enthält Schub, Luftwiderstand, Auftrieb und Schwerkraft. Zu Fuß gibt es Höhenanpassung und Kollisionen mit Gebäuden, Bäumen und Autos. Autos können bestiegen, gesteuert und wieder verlassen werden.
 
-Die Flugphysik ist Arcade-orientiert. Die Modelle werden beim Laden einzeln abgefangen; wenn ein Asset nicht lädt, bleiben prozedurale Ersatzobjekte und die begehbaren Räume verfügbar. Es gibt keinen Kampfmodus.
+Die Karte und das Spiel müssen nach Änderungen noch im Browser getestet werden. Ein erfolgreicher Quelltext-Check allein garantiert nicht, dass alle Modelle und Interaktionen auf jedem Gerät fehlerfrei laufen. Es gibt keinen Kampfmodus.

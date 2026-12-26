@@ -4,32 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#07111e">
-  <title>SKYBOUND — Open World Flight & Life</title>
+  <title>SKYBOUND — Flight & Exploration</title>
   <link rel="stylesheet" href="./styles/main.css">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js"}}</script>
 </head>
 <body>
   <canvas id="gameCanvas" aria-label="3D-Spielwelt"></canvas>
   <section id="menu" class="panel">
-    <div class="eyebrow">SKYBOUND // OPEN WORLD</div>
-    <h1>FLY OUT.<br>WALK AROUND.</h1>
-    <p>Fliege über Berge und Täler, lande am Flughafen, steig aus und erkunde die Stadt. Geh in die Bäckerei, schau dich im Haus um und entdecke die Umgebung zu Fuß.</p>
-    <div class="feature-row"><span>3D-PASSAGIERFLUGZEUGE</span><span>BEGEHBARE STADT</span><span>BAHNHOF & SCHIENEN</span></div>
+    <div class="eyebrow">SKYBOUND // FLIGHT & EXPLORATION</div>
+    <h1>FLY OUT.<br>EXPLORE.</h1>
+    <p>Eine große, feste Spielwelt mit Flughafen, Stadt, Dörfern, Wäldern, Wiesen, Feldern, Fluss und Bahnstrecke. Lande, steig aus, geh in Gebäude oder fahr mit dem Auto weiter.</p>
+    <div class="feature-row"><span>FESTE HANDGEBAUTE KARTE</span><span>3D-PASSAGIERFLUGZEUGE</span><span>AUTOS ZUM FAHREN</span></div>
     <div class="controls">
-      <p><b>Fliegen:</b> Maus steuert die Fluglage · R/F Schub · Shift schneller · Q/E Seitenruder · 1 A320 · 2 B737.</p>
-      <p><b>Zu Fuß:</b> E am Boden aussteigen · WASD laufen · Maus umsehen · Shift rennen · E am Gebäude hinein / hinaus.</p>
-      <p><b>Zurück ins Flugzeug:</b> In die Nähe des Flugzeugs gehen und E drücken. Esc pausiert.</p>
-      <p><b>Mobil:</b> Querformat empfohlen; Touch-Pfeile und Interaktionsknopf.</p>
+      <p><b>Fliegen:</b> Maus steuert die Fluglage · R/F Schub · Shift zusätzlicher Schub · Q/E Seitenruder · 1 A320 · 2 B737.</p>
+      <p><b>Zu Fuß:</b> E am Boden aussteigen · WASD laufen · Maus umsehen · Shift rennen.</p>
+      <p><b>Autos und Gebäude:</b> In die Nähe gehen und E drücken. Im Auto W/S fahren, A/D lenken, E zum Aussteigen.</p>
+      <p><b>Mobil:</b> Querformat empfohlen; Touch-Steuerung und Interaktionsknopf.</p>
     </div>
-    <div class="row"><button id="start" class="primary" disabled>WELT WIRD GELADEN …</button><button id="reset">ZURÜCKSETZEN</button></div>
-    <small id="worldStatus">3D-Welt und Modelle werden geladen …</small>
+    <div class="row"><button id="start" class="primary">SPIEL STARTEN</button><button id="reset">ZURÜCKSETZEN</button></div>
+    <small id="worldStatus">Feste Karte wird aufgebaut …</small>
   </section>
   <div id="hud">
-    <div class="hudbox top">SKYBOUND <span class="accent">// OPEN WORLD</span></div>
-    <div class="hudbox stats">MODUS <b id="mode">PILOT</b><br>FLUGZEUG <b id="planeStatus">A320</b><br>SPD <b id="speed">000</b> KM/H<br>ALT <b id="alt">000</b> M<br>HDG <b id="heading">000</b>°</div>
+    <div class="hudbox top">SKYBOUND <span class="accent">// EXPLORATION</span></div>
+    <div class="hudbox stats">MODUS <b id="mode">PILOT</b><br>FAHRZEUG <b id="planeStatus">A320</b><br>SPD <b id="speed">000</b> KM/H<br>HÖHE <b id="alt">000</b> M<br>HDG <b id="heading">000</b>°</div>
     <div id="interactionMessage" class="interaction"></div>
     <div id="controlHint" class="hudbox bottom">E AUSSTEIGEN · R/F SCHUB · MAUS STEUERT · ESC PAUSE</div>
   </div>
+  <div id="toast"></div>
   <div id="touchControls">
     <div class="touch-cluster"><button data-key="KeyW">▲</button><div class="touch-line"><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div></div>
     <div class="touch-cluster right"><button data-key="ShiftLeft">RENNEN / BOOST</button><button data-key="KeyR">SCHUB +</button><button data-key="KeyF">SCHUB −</button><button id="interactButton">INTERAGIEREN (E)</button></div>
