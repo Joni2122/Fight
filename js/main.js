@@ -2,10 +2,10 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
 import { createCityChunk } from './city-world.js';
 
 const $=s=>document.querySelector(s), canvas=$('#gameCanvas');
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x83b9d1);scene.fog=new THREE.Fog(0x83b9d1,1800,8500);
-const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,12000);
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.outputColorSpace=THREE.SRGBColorSpace;
-scene.add(new THREE.HemisphereLight(0xc9eaff,0x243b32,2));const sun=new THREE.DirectionalLight(0xfff0d2,2.1);sun.position.set(-500,900,300);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-1200;sun.shadow.camera.right=1200;sun.shadow.camera.top=1200;sun.shadow.camera.bottom=-1200;sun.shadow.bias=-0.00015;scene.add(sun);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x83b9d1);scene.fog=new THREE.Fog(0x83b9d1,1200,5200);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,6500);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.outputColorSpace=THREE.SRGBColorSpace;
+scene.add(new THREE.HemisphereLight(0xc9eaff,0x243b32,2));const sun=new THREE.DirectionalLight(0xfff0d2,2.1);sun.position.set(-500,900,300);sun.castShadow=false;scene.add(sun);
 const material=(c,m=0,r=.75)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
 const mats={jet:material(0x9baeb9,.7,.3),dark:material(0x172b3b,.5,.4),glass:new THREE.MeshStandardMaterial({color:0x42b9d8,metalness:.5,roughness:.12,transparent:true,opacity:.8})};
 const jet=new THREE.Group();scene.add(jet);jet.position.set(0,240,0);const engineFlames=[];
@@ -18,12 +18,13 @@ let toastTimer;function toast(t){let el=$('#toast');if(!el){el=document.createEl
 // The repository's JSONL files contain terrain metadata, not ready-made 3D geometry.
 const world=new Map();
 let worldReady=false;
+function sampleHeight(x,z){const broad=Math.sin(x*.00115+Math.sin(z*.0007)*1.8)*Math.cos(z*.00105)*95;const hills=Math.sin(x*.0031+z*.0017)*Math.cos(z*.0028-x*.0012)*34;const ridge=Math.pow(Math.max(0,Math.sin((x+z*.72)*.00048)+Math.cos((z-x*.38)*.00036)*.55),2)*250;const detail=Math.sin(x*.012+Math.cos(z*.009))*Math.cos(z*.014)*5;return Math.max(2,22+broad+hills+ridge+detail)}
 function generatedTile(x,z){
   const n=Math.abs(Math.sin(x*127.1+z*311.7)*43758.5453)%1;
   const wave=Math.sin(x*.075)*Math.cos(z*.061);
   const ridge=Math.max(0,Math.sin((x+z)*.035))**2;
   const water=n<.075;
-  const elevation=water?0:Math.max(0,Math.round(250+wave*180+ridge*1100+(n-.5)*140));
+  const elevation=water?0:Math.round(sampleHeight((x+.5)*TILE,(z+.5)*TILE)/.035);
   const biomes=['plains','forest','mountains','desert','tundra'];
   const biome=water?'ocean':elevation>900?'mountains':n>.78?'forest':n<.24?'desert':n<.38?'tundra':'plains';
   const cityDensity=!water&&elevation<700&&n>.66?Math.min(.9,(n-.66)*2.6):0;
@@ -54,17 +55,30 @@ const TILE=48,CHUNK=16,activeChunks=new Map(),activeCities=new Map();
 const chunkQueue=[];const queuedChunks=new Set();let initialWorldBuilt=false;
 const biomeColors={desert:0xb69b62,mountains:0x777f82,forest:0x376b45,plains:0x78965c,ocean:0x286b91,tundra:0xaab9b5};
 function tileAt(x,z){const key=x+','+z;if(!world.has(key))world.set(key,generatedTile(x,z));return world.get(key)}
-function makeChunk(cx,cz){const positions=[],colors=[],indices=[];for(let z=0;z<=CHUNK;z++)for(let x=0;x<=CHUNK;x++){const t=tileAt(cx*CHUNK+x-8,cz*CHUNK+z-8);const h=t?(t.water?-10:t.elevation*.035):0;positions.push(x*TILE,h,z*TILE);const c=new THREE.Color(t?(t.water?biomeColors.ocean:(biomeColors[t.biome]||0x607b61)):0x526b54);colors.push(c.r,c.g,c.b)}for(let z=0;z<CHUNK;z++)for(let x=0;x<CHUNK;x++){const a=z*(CHUNK+1)+x,b=a+1,c=a+CHUNK+1,d=c+1;indices.push(a,c,b,b,c,d)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide}));mesh.position.set(cx*CHUNK*TILE,0,cz*CHUNK*TILE);mesh.receiveShadow=true;scene.add(mesh);const city=createCityChunk(cx,cz,world,TILE,CHUNK);scene.add(city.group);activeCities.set(cx+','+cz,city);return mesh}
+function makeChunk(cx,cz,withCity=true){
+  const segments=32,positions=[],colors=[],indices=[];
+  for(let z=0;z<=segments;z++)for(let x=0;x<=segments;x++){
+    const wx=cx*CHUNK*TILE+x/segments*CHUNK*TILE,wz=cz*CHUNK*TILE+z/segments*CHUNK*TILE,h=sampleHeight(wx,wz);
+    positions.push(x/segments*CHUNK*TILE,h,z/segments*CHUNK*TILE);
+    const variation=(Math.sin(wx*.0017)+Math.cos(wz*.0013))*.035;
+    const c=new THREE.Color(h>230?0x777e78:h>125?0x687d53:0x78935e);c.offsetHSL(0,0,variation);colors.push(c.r,c.g,c.b);
+  }
+  for(let z=0;z<segments;z++)for(let x=0;x<segments;x++){const a=z*(segments+1)+x,b=a+1,c=a+segments+1,d=c+1;indices.push(a,c,b,b,c,d)}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));mesh.position.set(cx*CHUNK*TILE,0,cz*CHUNK*TILE);scene.add(mesh);
+  if(withCity){const city=createCityChunk(cx,cz,world,TILE,CHUNK);scene.add(city.group);activeCities.set(cx+','+cz,city)}
+  return mesh;
+}
 function updateTerrain(force=false){
   if(!worldReady)return;
   const tx=Math.floor(jet.position.x/(TILE*CHUNK)),tz=Math.floor(jet.position.z/(TILE*CHUNK));
-  for(let z=tz-1;z<=tz+1;z++)for(let x=tx-1;x<=tx+1;x++){
+  for(let z=tz-2;z<=tz+2;z++)for(let x=tx-2;x<=tx+2;x++){
     const id=x+','+z;
     if(!activeChunks.has(id)&&!queuedChunks.has(id)){chunkQueue.push({x,z,id});queuedChunks.add(id)}
   }
   for(const [id,m] of activeChunks){
     const [x,z]=id.split(',').map(Number);
-    if(Math.abs(x-tx)>1||Math.abs(z-tz)>1){
+    if(Math.abs(x-tx)>2||Math.abs(z-tz)>2){
       scene.remove(m);m.geometry.dispose();m.material.dispose();activeChunks.delete(id);
       const city=activeCities.get(id);
       if(city){scene.remove(city.group);city.group.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.userData.ownedMaterial&&o.material)o.material.dispose()}});activeCities.delete(id)}
@@ -74,8 +88,8 @@ function updateTerrain(force=false){
   const next=chunkQueue.shift();
   if(next){
     queuedChunks.delete(next.id);
-    if(Math.abs(next.x-tx)<=1&&Math.abs(next.z-tz)<=1&&!activeChunks.has(next.id)){
-      activeChunks.set(next.id,makeChunk(next.x,next.z));
+    if(Math.abs(next.x-tx)<=2&&Math.abs(next.z-tz)<=2&&!activeChunks.has(next.id)){
+      activeChunks.set(next.id,makeChunk(next.x,next.z,Math.abs(next.x-tx)<=1&&Math.abs(next.z-tz)<=1));
     }
   }
   if(!initialWorldBuilt&&activeChunks.size>0){
@@ -104,7 +118,7 @@ const crashOverlay=document.createElement('section');crashOverlay.id='crashOverl
 $('#crashRestart').addEventListener('click',resetFlight);
 const healthBox=document.createElement('div');healthBox.className='hudbox';healthBox.style.cssText='position:absolute;right:16px;top:150px;text-align:right';healthBox.innerHTML='AIRFRAME <b id="healthValue">100</b>%<div style="width:112px;height:5px;background:#33495a;margin-top:6px"><div id="healthBar" style="height:100%;width:100%;background:#63e6a4"></div></div>';$('#hud').append(healthBox);
 const groundProbe=new THREE.Vector3();
-function groundHeightAt(x,z){const tx=Math.floor(x/TILE)-8,tz=Math.floor(z/TILE)-8,t=tileAt(tx,tz);return t?(t.water?-10:t.elevation*.035):0}
+function groundHeightAt(x,z){return sampleHeight(x,z)}
 function checkBuildingCollision(){const p=jet.position;for(const city of activeCities.values())for(const b of city.colliders){if(Math.abs(p.x-b.center.x)>b.radius+8||Math.abs(p.z-b.center.z)>b.radius+8||p.y<b.min.y-7||p.y>b.max.y+7)continue;const qx=THREE.MathUtils.clamp(p.x,b.min.x,b.max.x),qy=THREE.MathUtils.clamp(p.y,b.min.y,b.max.y),qz=THREE.MathUtils.clamp(p.z,b.min.z,b.max.z);if((p.x-qx)**2+(p.y-qy)**2+(p.z-qz)**2<36)return b}return null}
 function updateDamageUI(){const v=$('#healthValue'),bar=$('#healthBar');if(v)v.textContent=Math.max(0,Math.round(health));if(bar){bar.style.width=Math.max(0,health)+'%';bar.style.background=health<30?'#ff604f':health<60?'#ffc45c':'#63e6a4'}}
 function spawnCrashBurst(position,intensity=1){const count=Math.round(24+intensity*34);for(let i=0;i<count;i++){const mesh=new THREE.Mesh(new THREE.TetrahedronGeometry(.8+Math.random()*2.2),new THREE.MeshStandardMaterial({color:[0xffa33b,0xff5d2e,0x697987,0x273b4d][i%4],emissive:i%4<2?0x9b2b08:0x000000,emissiveIntensity:.7}));mesh.position.copy(position).add(new THREE.Vector3((Math.random()-.5)*5,(Math.random()-.5)*4,(Math.random()-.5)*5));mesh.userData.velocity=new THREE.Vector3((Math.random()-.5)*32,8+Math.random()*34,(Math.random()-.5)*32);mesh.userData.spin=new THREE.Vector3(Math.random()*8,Math.random()*8,Math.random()*8);scene.add(mesh);crashParticles.push({mesh,life:2.5+Math.random()*2,kind:'debris'})}
@@ -115,9 +129,9 @@ function resetFlight(){crashed=false;health=100;speed=180;heading=pitch=roll=0;j
 function applyImpactDamage(amount,reason){if(crashed)return;health=Math.max(0,health-amount);updateDamageUI();shake=Math.min(2.4,shake+amount*.025);spawnCrashBurst(jet.position.clone(),Math.min(1.5,amount/65));toast('AIRFRAME DAMAGE -'+Math.round(amount)+'%');if(health<=0)triggerCrash(reason)}
 
 function update(dt){updateCrashEffects(dt);if(crashed)return;if(paused)return;if(walking){const move=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0),turn=(keys.has('KeyA')?1:0)-(keys.has('KeyD')?1:0);walkHeading+=turn*dt*1.8;walker.rotation.y=walkHeading;walker.position.x-=Math.sin(walkHeading)*move*dt*28;walker.position.z-=Math.cos(walkHeading)*move*dt*28;walker.position.y=Math.max(2,walker.position.y);camera.position.lerp(walker.position.clone().add(new THREE.Vector3(0,8,17).applyQuaternion(walker.quaternion)),1-Math.exp(-4*dt));camera.lookAt(walker.position.clone().add(new THREE.Vector3(0,2,-12).applyQuaternion(walker.quaternion)));$('#speed').textContent=Math.round(move*28*3.6);$('#alt').textContent=Math.round(walker.position.y*3);return}
-const boost=keys.has('ShiftLeft')||keys.has('ShiftRight');for(const flame of engineFlames){flame.visible=boost;flame.scale.setScalar(boost?1+Math.random()*.32:.01)}const target=keys.has('ControlLeft')?90:keys.has('AltLeft')?320:boost?aircraft[aircraftIndex][2]:220;speed=THREE.MathUtils.damp(speed,target,1.2,dt);const pi=(keys.has('ArrowUp')||keys.has('KeyW')?1:0)-(keys.has('ArrowDown')||keys.has('KeyS')?1:0),ri=(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)-(keys.has('KeyD')||keys.has('ArrowRight')?1:0),yi=(keys.has('KeyQ')?1:0)-(keys.has('KeyE')?1:0);pitch=THREE.MathUtils.damp(pitch,pi*.48,2.2,dt);roll=THREE.MathUtils.damp(roll,ri*.85,2.8,dt);heading+=yi*dt*.65+Math.sin(roll)*dt*.42;jet.rotation.order='YXZ';jet.rotation.set(pitch,heading,roll);const forward=new THREE.Vector3(0,0,-1).applyQuaternion(jet.quaternion);jet.position.addScaledVector(forward,speed*dt);const lift=(speed/220)*Math.max(0,Math.cos(pitch))*.7;jet.position.y=Math.max(-20,jet.position.y+(pi*speed*.55+lift-0.7)*dt);const ground=groundHeightAt(jet.position.x,jet.position.z);if(jet.position.y<=ground+5){const descent=Math.max(0,(previousY-jet.position.y)/Math.max(dt,.001));triggerCrash(speed>125||descent>18?'Bodenkollision · zu hohe Geschwindigkeit oder Sinkrate.':'Bodenkontakt · kontrollierte Landung noch nicht implementiert.');}previousY=jet.position.y;if(checkBuildingCollision())triggerCrash('Gebäudekollision · Flugzeugstruktur zerstört.');if(crashed)return;if(keys.has('Space'))fire();if(keys.has('KeyF'))fireMissile();updateMissiles(dt);for(const e of enemies){if(!e.userData.alive)continue;e.userData.phase+=dt;e.position.x+=Math.sin(e.userData.phase)*dt*22;e.position.z+=dt*(speed*.12);if(e.position.z>jet.position.z+100)e.position.z=jet.position.z-1400}for(let i=shots.length-1;i>=0;i--){shots[i].life-=dt;if(shots[i].life<=0){scene.remove(shots[i].beam);shots[i].beam.geometry.dispose();shots[i].beam.material.dispose();shots.splice(i,1)}}updateTerrain();const desired=jet.position.clone().add(new THREE.Vector3(0,14,42).applyQuaternion(jet.quaternion));camera.position.lerp(desired,1-Math.exp(-3*dt));if(shake>0){camera.position.x+=(Math.random()-.5)*shake;camera.position.y+=(Math.random()-.5)*shake}camera.lookAt(jet.position.clone().add(forward.multiplyScalar(35)));$('#speed').textContent=Math.round(speed*3.6);$('#alt').textContent=Math.round(jet.position.y*3);$('#heading').textContent=(Math.round(THREE.MathUtils.radToDeg(heading)+360)%360).toString().padStart(3,'0')}
+const boost=keys.has('ShiftLeft')||keys.has('ShiftRight');for(const flame of engineFlames){flame.visible=boost;flame.scale.setScalar(boost?1+Math.random()*.32:.01)}const target=keys.has('ControlLeft')?90:keys.has('AltLeft')?320:boost?aircraft[aircraftIndex][2]:220;speed=THREE.MathUtils.damp(speed,target,1.2,dt);const pi=(keys.has('ArrowDown')||keys.has('KeyS')?1:0)-(keys.has('ArrowUp')||keys.has('KeyW')?1:0),ri=(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)-(keys.has('KeyD')||keys.has('ArrowRight')?1:0),yi=(keys.has('KeyQ')?1:0)-(keys.has('KeyE')?1:0);pitch=THREE.MathUtils.damp(pitch,pi*.48,2.2,dt);roll=THREE.MathUtils.damp(roll,ri*.85,2.8,dt);heading+=yi*dt*.65+Math.sin(roll)*dt*.42;jet.rotation.order='YXZ';jet.rotation.set(pitch,heading,roll);const forward=new THREE.Vector3(0,0,-1).applyQuaternion(jet.quaternion);jet.position.addScaledVector(forward,speed*dt);const lift=(speed/220)*Math.max(0,Math.cos(pitch))*.7;jet.position.y=Math.max(-20,jet.position.y+(pi*speed*.55+lift-0.7)*dt);const ground=groundHeightAt(jet.position.x,jet.position.z);if(jet.position.y<=ground+5){const descent=Math.max(0,(previousY-jet.position.y)/Math.max(dt,.001));triggerCrash(speed>125||descent>18?'Bodenkollision · zu hohe Geschwindigkeit oder Sinkrate.':'Bodenkontakt · kontrollierte Landung noch nicht implementiert.');}previousY=jet.position.y;if(checkBuildingCollision())triggerCrash('Gebäudekollision · Flugzeugstruktur zerstört.');if(crashed)return;if(keys.has('Space'))fire();if(keys.has('KeyF'))fireMissile();updateMissiles(dt);for(const e of enemies){if(!e.userData.alive)continue;e.userData.phase+=dt;e.position.x+=Math.sin(e.userData.phase)*dt*22;e.position.z+=dt*(speed*.12);if(e.position.z>jet.position.z+100)e.position.z=jet.position.z-1400}for(let i=shots.length-1;i>=0;i--){shots[i].life-=dt;if(shots[i].life<=0){scene.remove(shots[i].beam);shots[i].beam.geometry.dispose();shots[i].beam.material.dispose();shots.splice(i,1)}}updateTerrain();const desired=jet.position.clone().add(new THREE.Vector3(0,14,42).applyQuaternion(jet.quaternion));camera.position.lerp(desired,1-Math.exp(-3*dt));if(shake>0){camera.position.x+=(Math.random()-.5)*shake;camera.position.y+=(Math.random()-.5)*shake}camera.lookAt(jet.position.clone().add(forward.multiplyScalar(35)));$('#speed').textContent=Math.round(speed*3.6);$('#alt').textContent=Math.round(jet.position.y*3);$('#heading').textContent=(Math.round(THREE.MathUtils.radToDeg(heading)+360)%360).toString().padStart(3,'0')}
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);renderer.render(scene,camera)}animate();
 $('#start').onclick=()=>{$('#menu').classList.add('hidden');paused=false};$('#resume').onclick=()=>{paused=false;$('#pause').classList.add('hidden')};$('#pauseBtn').onclick=()=>{paused=!paused;$('#pause').classList.toggle('hidden',!paused)};$('#reset').onclick=resetFlight;
-selectAircraft(0);updateDamageUI();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight)});
+selectAircraft(0);updateDamageUI();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight)});
 
 window.SKYBOUND_READY=true;
