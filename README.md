@@ -19,3 +19,16 @@ W/S oder Pfeile: Pitch / zu Fuß vor-zurück · A/D: Rollen / zu Fuß drehen · 
 
 ## Hinweise
 Die Weltdaten decken den mitgelieferten Datensatzbereich ab; außerhalb davon erzeugt das Spiel einfaches Standardgelände. Das ist ein spielbarer Ausbau-Prototyp, kein vollwertiger Flugsimulator: Cockpit, detaillierte Flugzeugmodelle, Missionen, Audio, KI-Gegner und echte Multiplayer-Funktionen sind noch nicht enthalten. Kampf ist rein fiktionales Arcade-Gameplay gegen Trainingsdrohnen.
+
+
+## Airframe damage and crash system
+
+The current flight build includes a first-pass impact system:
+- Terrain-height sampling from loaded world tile records.
+- Hard-impact detection based on speed and vertical descent.
+- Airframe condition display in the HUD.
+- Impact damage, camera shake, debris and expanding smoke particles.
+- Crash state with flight score/speed report and restart control.
+- Soft landings at low speed are possible, while high-energy impacts end the flight.
+
+The crash system is an arcade approximation, not a real-world aircraft damage model. It has not yet been validated across all browsers and devices.
