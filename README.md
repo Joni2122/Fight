@@ -32,3 +32,10 @@ The current flight build includes a first-pass impact system:
 - Soft landings at low speed are possible, while high-energy impacts end the flight.
 
 The crash system is an arcade approximation, not a real-world aircraft damage model. It has not yet been validated across all browsers and devices.
+
+
+## Additional aircraft visuals
+
+- Animated afterburner exhaust flames when boost is active.
+- Three visible landing-gear wheels and struts on the player jet.
+- Crash debris and smoke are spawned as independent scene objects and cleaned up after their lifetime.
