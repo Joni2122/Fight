@@ -67,3 +67,14 @@ Python 3 with the Windows `py` launcher is required. Opening `index.html` direct
 ## World startup (current implementation)
 
 The game no longer waits for the ten remote JSONL metadata files before becoming playable. It generates nearby terrain tiles and city chunks locally as soon as the JavaScript module starts, then streams further chunks while flying. The JSONL files in `data/` are metadata samples for the larger world dataset; they are not prebuilt 3D terrain or building models. If a browser-side JavaScript error occurs, the loading panel displays the error instead of remaining on the loading message.
+
+
+## Flight and terrain performance update
+
+- Pitch is inverted to the requested convention: W pitches the nose down, S pitches it up.
+- The world loader now runs only after terrain constants are initialized.
+- Terrain uses continuous multi-scale height functions rather than a flat tile-height grid.
+- Terrain is streamed in a wider radius, with nearest chunks generated first; distant terrain chunks omit city meshes.
+- City placement uses the same world coordinates as terrain tiles.
+- Expensive real-time shadow maps are disabled and render pixel ratio is capped at 1.5 for lower GPU load.
+- The 2D fallback is no longer loaded by the game page; the page stays on the 3D engine.
