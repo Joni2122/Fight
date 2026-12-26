@@ -11,10 +11,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 20
       - name: Check JavaScript syntax
         run: |
-          node --check js/main.js
-          node --check js/city-world.js
-          node --check js/airport.js
-          node --check js/world-details.js
+          for file in js/*.js; do
+            echo "Checking $file"
+            node --check "$file"
+          done
