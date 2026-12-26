@@ -15,48 +15,45 @@ function selectAircraft(n){aircraftIndex=(n+4)%4;jet.traverse(o=>{if(o.isMesh&&o
 const keys=new Set();addEventListener('keydown',e=>{keys.add(e.code);if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'){$('#menu').classList.remove('hidden');paused=true}if(e.code==='KeyE'&&!e.repeat)toggleWalk();if(e.code.startsWith('Digit')&&+e.code.slice(5)>=1&&+e.code.slice(5)<=4)selectAircraft(+e.code.slice(5)-1)});addEventListener('keyup',e=>keys.delete(e.code));
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const on=e=>{e.preventDefault();keys.add(k)};const off=e=>{e.preventDefault();keys.delete(k)};b.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,off))});
 let toastTimer;function toast(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;left:50%;top:20%;transform:translateX(-50%);padding:10px 18px;background:#08263be8;border:1px solid #6be4ff;border-radius:8px;color:white;z-index:10;pointer-events:none';document.body.append(el)}el.textContent=t;el.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.opacity=0,1400)}
-// The 50,000 JSONL world records are loaded from the repository and used for streamed terrain.
-const DATA_FILES=Array.from({length:10},(_,i)=>'./data/world-tiles-'+String(i+1).padStart(2,'0')+'.jsonl');
-const world=new Map();let worldReady=false;let filesLoaded=0;
-async function loadWorld(){
+// The repository's JSONL files contain terrain metadata, not ready-made 3D geometry.
+const world=new Map();
+let worldReady=false;
+function generatedTile(x,z){
+  const n=Math.abs(Math.sin(x*127.1+z*311.7)*43758.5453)%1;
+  const wave=Math.sin(x*.075)*Math.cos(z*.061);
+  const ridge=Math.max(0,Math.sin((x+z)*.035))**2;
+  const water=n<.075;
+  const elevation=water?0:Math.max(0,Math.round(250+wave*180+ridge*1100+(n-.5)*140));
+  const biomes=['plains','forest','mountains','desert','tundra'];
+  const biome=water?'ocean':elevation>900?'mountains':n>.78?'forest':n<.24?'desert':n<.38?'tundra':'plains';
+  const cityDensity=!water&&elevation<700&&n>.66?Math.min(.9,(n-.66)*2.6):0;
+  return {x,z,seed:Math.floor(n*4294967295),biome,elevation,cityDensity,roughness:.2+n*.7,water,poi:null};
+}
+function ensureWorldArea(cx,cz){
+  for(let z=cz*CHUNK-9;z<=cz*CHUNK+24;z++)for(let x=cx*CHUNK-9;x<=cx*CHUNK+24;x++){
+    const key=x+','+z;if(!world.has(key))world.set(key,generatedTile(x,z));
+  }
+}
+function loadWorld(){
   const status=$('#worldStatus');
-  const startButton=$('#start');
-  if(startButton)startButton.disabled=true;
   try{
-    for(const url of DATA_FILES){
-      status.textContent='Welt wird geladen … Datei '+(filesLoaded+1)+'/'+DATA_FILES.length;
-      const controller=new AbortController();
-      const timeout=setTimeout(()=>controller.abort(),30000);
-      let response;
-      try{response=await fetch(url,{signal:controller.signal,cache:'force-cache'})}
-      finally{clearTimeout(timeout)}
-      if(!response.ok)throw new Error('HTTP '+response.status+' bei '+url);
-      const content=await response.text();
-      let parsed=0;
-      for(const line of content.split(/\r?\n/)){
-        if(!line.trim())continue;
-        const tile=JSON.parse(line);
-        if(Number.isFinite(tile.x)&&Number.isFinite(tile.z))world.set(tile.x+','+tile.z,tile);
-        parsed++;
-      }
-      filesLoaded++;
-      status.textContent='Welt wird geladen … '+filesLoaded+'/'+DATA_FILES.length+' Dateien · '+world.size.toLocaleString('de-DE')+' Tiles';
-      await new Promise(resolve=>requestAnimationFrame(resolve));
-    }
-    if(world.size===0)throw new Error('Die Datendateien waren leer oder enthielten keine gültigen Tiles.');
+    const cx=Math.floor(jet.position.x/(TILE*CHUNK)),cz=Math.floor(jet.position.z/(TILE*CHUNK));
+    ensureWorldArea(cx,cz);
     worldReady=true;
     updateTerrain(true);
+    status.textContent='WELT BEREIT · prozedurale Umgebung aktiv';
+    const startButton=$('#start');
+    if(startButton){startButton.disabled=false;startButton.textContent='FLUG STARTEN'}
   }catch(err){
-    console.error('SKYBOUND world loading failed:',err);
-    status.textContent='Ladefehler: '+(err.name==='AbortError'?'Zeitüberschreitung beim Laden':err.message);
+    console.error('SKYBOUND world generation failed:',err);
+    status.textContent='Weltfehler: '+err.message;
     status.style.color='#ff8b7d';
-    if(startButton){startButton.disabled=true;startButton.textContent='WELT NICHT VERFÜGBAR'}
   }
 }
 const TILE=48,CHUNK=16,activeChunks=new Map(),activeCities=new Map();
 const chunkQueue=[];const queuedChunks=new Set();let initialWorldBuilt=false;
 const biomeColors={desert:0xb69b62,mountains:0x777f82,forest:0x376b45,plains:0x78965c,ocean:0x286b91,tundra:0xaab9b5};
-function tileAt(x,z){return world.get(x+','+z)}
+function tileAt(x,z){const key=x+','+z;if(!world.has(key))world.set(key,generatedTile(x,z));return world.get(key)}
 function makeChunk(cx,cz){const positions=[],colors=[],indices=[];for(let z=0;z<=CHUNK;z++)for(let x=0;x<=CHUNK;x++){const t=tileAt(cx*CHUNK+x-8,cz*CHUNK+z-8);const h=t?(t.water?-10:t.elevation*.035):0;positions.push(x*TILE,h,z*TILE);const c=new THREE.Color(t?(t.water?biomeColors.ocean:(biomeColors[t.biome]||0x607b61)):0x526b54);colors.push(c.r,c.g,c.b)}for(let z=0;z<CHUNK;z++)for(let x=0;x<CHUNK;x++){const a=z*(CHUNK+1)+x,b=a+1,c=a+CHUNK+1,d=c+1;indices.push(a,c,b,b,c,d)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide}));mesh.position.set(cx*CHUNK*TILE,0,cz*CHUNK*TILE);mesh.receiveShadow=true;scene.add(mesh);const city=createCityChunk(cx,cz,world,TILE,CHUNK);scene.add(city.group);activeCities.set(cx+','+cz,city);return mesh}
 function updateTerrain(force=false){
   if(!worldReady)return;
