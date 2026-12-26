@@ -1,5 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
 const asphalt=new THREE.MeshStandardMaterial({color:0x30363b,roughness:.96}),railMat=new THREE.MeshStandardMaterial({color:0x89949a,metalness:.8,roughness:.3}),wood=new THREE.MeshStandardMaterial({color:0x584633,roughness:1}),white=new THREE.MeshBasicMaterial({color:0xece9df}),carPaint=[0xc34c42,0x3d718d,0xc3c7c9,0x343b42].map(color=>new THREE.MeshStandardMaterial({color,metalness:.35,roughness:.38}));
+for(const m of [asphalt,railMat,wood,white,...carPaint])m.userData.shared=true;
 const dummy=new THREE.Object3D();
 function rand(n){const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)}
 export function createWorldDetails(cx,cz,tileSize,chunkSize,heightAt){
