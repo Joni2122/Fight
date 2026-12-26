@@ -1,28 +1,31 @@
 # SKYBOUND — Arcade Flight
 
-Browser-based 3D flight prototype using Three.js from jsDelivr.
+A browser-based 3D arcade flight prototype built with Three.js.
 
-## Start
-
-Open `index.html` through GitHub Pages or a local static web server. The game loads Three.js as an ES module from the CDN, so an internet connection is required.
+## Run it
+Publish the repository with GitHub Pages (Settings → Pages → Deploy from a branch → main / root), then open the Pages URL. The Three.js module is loaded from jsDelivr, so an internet connection is required.
 
 ## Controls
-
 - **W / S** or **Arrow Up / Down**: pitch up/down
 - **A / D** or **Arrow Left / Right**: roll
 - **Q / E**: yaw
 - **Shift**: boost
-- **Space**: fire arcade energy pulse
-- **Esc**: show the menu
+- **Ctrl / Alt**: reduce/increase throttle
+- **Space**: forward energy cannon
+- **F**: lock the nearest target in front and launch a homing arcade missile
+- **1–4**: select one of four aircraft paint/performance presets
+- **Esc**: return to the menu
 
-## Current prototype features
+## Included
+- Three.js 3D flight scene, follow camera, terrain, and procedural city blocks
+- Four selectable aircraft presets
+- Training drone targets with hit points, respawns, and score
+- Energy cannon and homing arcade missile system
+- 50,000 deterministic procedural world-tile records in ten JSONL data files under `data/`
+- Responsive page layout and keyboard controls
 
-- Procedural 3D jet assembled from Three.js meshes
-- Follow camera and flight movement
-- Procedural city blocks and distant terrain
-- Training drone targets with hit points and score
-- Keyboard controls and responsive layout
+## World tile data
+The ten files `data/world-tiles-01.jsonl` through `data/world-tiles-10.jsonl` contain 5,000 records each (50,000 total). Each line is a separate JSON object with coordinates, seed, biome, elevation, roughness, water flag, city density, and a point-of-interest hint. These are procedural world metadata records, not 50,000 lines of hand-written gameplay code.
 
-## Important
-
-This is an early playable prototype, not the finished full-scale flight simulator. Aircraft selection, proper touch controls, walk mode, deeper flight physics, missions, sound, and the large tile-world data are not yet integrated in this repository.
+## Prototype limitations
+This is an early prototype, not a finished AAA simulator. The world data is not yet streamed into a full geometry-clipmap terrain system. Walking mode, detailed cockpit instruments, proper mobile touch flight controls, sound, richer missions, and extensive aircraft models still need implementation and testing. Combat is fictional arcade gameplay against training drones.
