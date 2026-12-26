@@ -119,3 +119,5 @@ const boost=keys.has('ShiftLeft')||keys.has('ShiftRight');for(const flame of eng
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);renderer.render(scene,camera)}animate();
 $('#start').onclick=()=>{$('#menu').classList.add('hidden');paused=false};$('#resume').onclick=()=>{paused=false;$('#pause').classList.add('hidden')};$('#pauseBtn').onclick=()=>{paused=!paused;$('#pause').classList.toggle('hidden',!paused)};$('#reset').onclick=resetFlight;
 selectAircraft(0);updateDamageUI();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight)});
+
+window.SKYBOUND_READY=true;
