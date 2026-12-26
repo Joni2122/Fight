@@ -16,9 +16,9 @@ export function createHandcraftedWorld(THREE, scene) {
     wood: new THREE.MeshStandardMaterial({ color: 0x76583b, roughness: 1 }),
     trunk: new THREE.MeshStandardMaterial({ color: 0x60462f, roughness: 1 })
   };
+  const facadeMaterials = [0xc5bca9, 0xb4b9b4, 0xd5c8b3, 0x9daeb2, 0xb6a28e, 0x879a9d, 0xd2d0c4].map(color => new THREE.MeshStandardMaterial({ color, roughness: .9 }));
   const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
   const dummy = new THREE.Object3D();
-
   function hash(x, z, n = 0) {
     let v = Math.imul((x + 8192) | 0, 374761393) ^ Math.imul((z + 8192) | 0, 668265263) ^ Math.imul(n + 1, 1442695041);
     v ^= v >>> 13; v = Math.imul(v, 1274126177); v ^= v >>> 16;
@@ -205,8 +205,8 @@ export function createHandcraftedWorld(THREE, scene) {
   scene.add(railGroup);
 
   // Detailed mid-rise city: varied facades and rooflines, with no oversized block skyscrapers.
-  const facadeColors = [0xc5bca9, 0xb4b9b4, 0xd5c8b3, 0x9daeb2, 0xb6a28e, 0x879a9d, 0xd2d0c4];
-  const facadeMaterials = facadeColors.map(color => new THREE.MeshStandardMaterial({ color, roughness: .9 }));
+
+
   const buildingRecords = [];
   const windowRecords = [];
   const bandRecords = [];
