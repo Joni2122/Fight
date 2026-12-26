@@ -869,9 +869,9 @@ addEventListener('resize', () => {
 
 // The primary airport is the spawn point. The second model airport is added to the same world.
 preloadWorld();
-createTraffic();
 animate();
 loadWorldAssets().then(() => {
+  createTraffic();
   if (models.airport) {
     const secondary = cloneModel(models.airport, 340);
     if (secondary) {
