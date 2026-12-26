@@ -19,7 +19,7 @@ export function createCityChunk(cx,cz,world,tileSize=48,chunkSize=16) {
   group.name = 'city-chunk-'+cx+'-'+cz;
   const colliders = [];
   for (let lz=0;lz<chunkSize;lz++) for (let lx=0;lx<chunkSize;lx++) {
-    const tx=cx*chunkSize+lx-8, tz=cz*chunkSize+lz-8;
+    const tx=cx*chunkSize+lx, tz=cz*chunkSize+lz;
     const tile=world.get(tx+','+tz);
     if (!tile || tile.water || (tile.cityDensity||0)<.24) continue;
     const density=Math.min(1,Math.max(0,(tile.cityDensity-.10)*2.1));
