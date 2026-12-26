@@ -38,4 +38,4 @@ Das Repository über GitHub Pages veröffentlichen: Settings → Pages → Deplo
 
 Die Welt ist ein handgebauter Prototyp mit fester Grenze und einer zusammenhängenden Terrain-Geometrie. Flugbewegung enthält Schub, Luftwiderstand, Auftrieb und Schwerkraft. Zu Fuß gibt es Höhenanpassung und Kollisionen mit Gebäuden, Bäumen und Autos. Autos können bestiegen, gesteuert und wieder verlassen werden.
 
-Die Karte und das Spiel müssen nach Änderungen noch im Browser getestet werden. Ein erfolgreicher Quelltext-Check allein garantiert nicht, dass alle Modelle und Interaktionen auf jedem Gerät fehlerfrei laufen. Es gibt keinen Kampfmodus.
+Die Karte enthält pro Gebäude eine eigene Modellgruppe, eine prozedurale Bodentextur, aufgewertete Baumkronen, einen Tower und umlaufenden KI-Verkehr. Flugbewegung folgt dem tatsächlichen Flugzeug-Nasenvektor; ein Fallschirm erlaubt den Absprung in ausreichender Höhe. Die Änderungen müssen nach Veröffentlichung zusätzlich auf Desktop und Mobilgeräten visuell getestet werden. Ein erfolgreicher Quelltext-Check allein garantiert nicht, dass alle Modelle und Interaktionen auf jedem Gerät fehlerfrei laufen. Es gibt keinen Kampfmodus.

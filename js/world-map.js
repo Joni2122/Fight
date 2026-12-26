@@ -61,7 +61,7 @@ export function createHandcraftedWorld(THREE, scene) {
 
   // One continuous height mesh covers the whole playable region; walking never outruns terrain streaming.
   const divisions = 168;
-  const positions = [], colors = [], indices = [];
+  const positions = [], colors = [], indices = [], uvs = [];
   const width = bounds.maxX - bounds.minX, depth = bounds.maxZ - bounds.minZ;
   for (let iz = 0; iz <= divisions; iz++) {
     for (let ix = 0; ix <= divisions; ix++) {
@@ -69,6 +69,7 @@ export function createHandcraftedWorld(THREE, scene) {
       const z = bounds.minZ + depth * iz / divisions;
       const h = heightAt(x, z);
       positions.push(x, h, z);
+      uvs.push(ix / divisions * 24, iz / divisions * 24);
       const n = hash(Math.floor(x / 45), Math.floor(z / 45));
       let color;
       if (h > 220) color = new THREE.Color(0x697b69);
@@ -87,9 +88,27 @@ export function createHandcraftedWorld(THREE, scene) {
   const terrainGeometry = new THREE.BufferGeometry();
   terrainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   terrainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  terrainGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   terrainGeometry.setIndex(indices);
+  const groundCanvas = document.createElement('canvas');
+  groundCanvas.width = groundCanvas.height = 512;
+  const groundContext = groundCanvas.getContext('2d');
+  groundContext.fillStyle = '#e2e8d2';
+  groundContext.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 14500; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512;
+    const shade = Math.random() > .5 ? 'rgba(77,111,55,.20)' : 'rgba(181,166,112,.16)';
+    groundContext.fillStyle = shade;
+    groundContext.beginPath();
+    groundContext.ellipse(x, y, 1 + Math.random() * 3.5, .6 + Math.random() * 2, Math.random() * Math.PI, 0, Math.PI * 2);
+    groundContext.fill();
+  }
+  const groundTexture = new THREE.CanvasTexture(groundCanvas);
+  groundTexture.colorSpace = THREE.SRGBColorSpace;
+  groundTexture.wrapS = groundTexture.wrapT = THREE.RepeatWrapping;
+  groundTexture.anisotropy = 8;
   terrainGeometry.computeVertexNormals();
-  const terrain = new THREE.Mesh(terrainGeometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  const terrain = new THREE.Mesh(terrainGeometry, new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTexture, roughness: 1 }));
   terrain.receiveShadow = true;
   scene.add(terrain);
 
@@ -138,6 +157,26 @@ export function createHandcraftedWorld(THREE, scene) {
     addCollider(hx, 300, 38, 34, runway.y, runway.y + 14);
   }
   addCollider(625, 205, 110, 44, runway.y, runway.y + 18, 'terminal');
+
+  // Distinct airport control tower with glazed cab, roof deck and antenna.
+  const tower = new THREE.Group();
+  const towerX = 735, towerZ = 250, towerY = runway.y;
+  addBlock(tower, materials.concrete, 19, 1.2, 19, towerX, towerY + .6, towerZ);
+  addBlock(tower, materials.white, 8.5, 28, 8.5, towerX, towerY + 15.2, towerZ);
+  addBlock(tower, materials.darkGlass, 16, 5.6, 16, towerX, towerY + 31.7, towerZ);
+  addBlock(tower, materials.white, 18, .8, 18, towerX, towerY + 34.9, towerZ);
+  addBlock(tower, materials.roof, 19, .8, 19, towerX, towerY + 35.7, towerZ);
+  for (let side = 0; side < 4; side++) {
+    const a = side * Math.PI / 2;
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 5, 8), materials.concrete);
+    antenna.position.set(towerX + Math.sin(a) * 5.5, towerY + 39, towerZ + Math.cos(a) * 5.5);
+    tower.add(antenna);
+  }
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(.12, .16, 9, 8), materials.white);
+  mast.position.set(towerX, towerY + 40.2, towerZ);
+  tower.add(mast);
+  addCollider(towerX, towerZ, 20, 20, towerY, towerY + 42, 'tower');
+  airport.add(tower);
   scene.add(airport);
 
   // Roads are laid out once as connected routes, not re-created at every terrain tile.
@@ -244,59 +283,58 @@ export function createHandcraftedWorld(THREE, scene) {
     }
   }
 
-  // Shared instanced facade parts keep the detailed city light enough to run smoothly.
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: .88 });
-  const awningMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: .85 });
-  const bodies = new THREE.InstancedMesh(boxGeometry, bodyMat, buildingRecords.length);
-  const bases = new THREE.InstancedMesh(boxGeometry, materials.concrete, buildingRecords.length);
-  const roofs = new THREE.InstancedMesh(boxGeometry, materials.roof, buildingRecords.length);
-  for (let i = 0; i < buildingRecords.length; i++) {
-    const b = buildingRecords[i];
-    dummy.position.set(b.x, b.ground + b.h / 2, b.z);
-    dummy.scale.set(b.w, b.h, b.d);
-    dummy.updateMatrix();
-    bodies.setMatrixAt(i, dummy.matrix);
-    bodies.setColorAt(i, new THREE.Color(b.color));
-    dummy.position.set(b.x, b.ground + .35, b.z);
-    dummy.scale.set(b.w + .8, .35, b.d + .8);
-    dummy.updateMatrix();
-    bases.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(b.x, b.ground + b.h + .25, b.z);
-    dummy.scale.set(b.w + 1.1, .55, b.d + 1.1);
-    dummy.updateMatrix();
-    roofs.setMatrixAt(i, dummy.matrix);
-  }
-  const windows = new THREE.InstancedMesh(boxGeometry, materials.glass, windowRecords.length);
-  for (let i = 0; i < windowRecords.length; i++) {
-    const w = windowRecords[i];
-    dummy.position.set(w.x, w.y, w.z);
-    dummy.scale.set(w.sx, w.sy, w.sz);
-    dummy.updateMatrix();
-    windows.setMatrixAt(i, dummy.matrix);
-  }
-  const bands = new THREE.InstancedMesh(boxGeometry, materials.white, bandRecords.length);
-  for (let i = 0; i < bandRecords.length; i++) {
-    const b = bandRecords[i];
-    dummy.position.set(b.x, b.y, b.z);
-    dummy.scale.set(b.sx, b.sy, b.sz);
-    dummy.updateMatrix();
-    bands.setMatrixAt(i, dummy.matrix);
-  }
-  const awnings = new THREE.InstancedMesh(boxGeometry, awningMat, awningRecords.length);
-  for (let i = 0; i < awningRecords.length; i++) {
-    const a = awningRecords[i];
-    dummy.position.set(a.x, a.y, a.z);
-    dummy.scale.set(a.sx, a.sy, a.sz);
-    dummy.updateMatrix();
-    awnings.setMatrixAt(i, dummy.matrix);
-    awnings.setColorAt(i, new THREE.Color(a.color));
-  }
-  for (const mesh of [bodies, bases, roofs, windows, bands, awnings]) {
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
+  // Every city building is its own model group with its own facade, windows, roof and details.
+  const windowMat = new THREE.MeshStandardMaterial({ color: 0x34586a, roughness: .22, metalness: .18, emissive: 0x10232b, emissiveIntensity: .12 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xe5dfd1, roughness: .82 });
+  const balconyMat = new THREE.MeshStandardMaterial({ color: 0x515c60, metalness: .55, roughness: .42 });
+  const shopGlass = new THREE.MeshStandardMaterial({ color: 0x31596a, roughness: .18, metalness: .2 });
+  for (let index = 0; index < buildingRecords.length; index++) {
+    const b = buildingRecords[index];
+    const model = new THREE.Group();
+    model.position.set(b.x, b.ground, b.z);
+    const facade = facadeMaterials[b.colorIndex];
+    const body = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), facade);
+    body.position.y = b.h / 2;
+    body.castShadow = true; body.receiveShadow = true; model.add(body);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(b.w + 1.1, .55, b.d + 1.1), materials.concrete);
+    plinth.position.y = .28; plinth.castShadow = true; model.add(plinth);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(b.w + 1.4, .55, b.d + 1.4), materials.roof);
+    roof.position.y = b.h + .28; roof.castShadow = true; model.add(roof);
+    const parapet = new THREE.Mesh(new THREE.BoxGeometry(b.w + .4, .75, .5), trimMat);
+    parapet.position.set(0, b.h + .85, -b.d / 2 + .25); model.add(parapet);
+    const columns = b.w > 25 ? 3 : 2;
+    const windowGeometry = new THREE.BoxGeometry(Math.min(3.1, b.w / columns * .5), 1.5, .12);
+    const windowInstances = new THREE.InstancedMesh(windowGeometry, windowMat, Math.max(1, b.floors * columns * 4));
+    let wi = 0;
+    const temp = new THREE.Object3D();
+    for (let floor = 0; floor < b.floors; floor++) {
+      const wy = floor * 3.15 + 1.65;
+      for (let c = 0; c < columns; c++) {
+        const wx = -b.w / 2 + (c + .5) * b.w / columns;
+        for (const side of [-1, 1]) {
+          temp.position.set(wx, wy, side * (b.d / 2 + .07));
+          temp.updateMatrix(); windowInstances.setMatrixAt(wi++, temp.matrix);
+          temp.position.set(side * (b.w / 2 + .07), wy, -b.d / 2 + (c + .5) * b.d / columns);
+          temp.rotation.y = Math.PI / 2; temp.updateMatrix(); windowInstances.setMatrixAt(wi++, temp.matrix);
+          temp.rotation.y = 0;
+        }
+      }
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(b.w + .25, .12, b.d + .25), trimMat);
+      belt.position.y = (floor + 1) * 3.15; model.add(belt);
+    }
+    windowInstances.count = wi;
+    windowInstances.instanceMatrix.needsUpdate = true;
+    model.add(windowInstances);
+    if (b.floors <= 3) {
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(Math.min(b.w - 2, 10), .42, 1.8),
+        new THREE.MeshStandardMaterial({ color: [0x9b4938, 0x547b70, 0x324f69, 0xb27b43][index % 4], roughness: .8 }));
+      awning.position.set(0, 3.35, b.d / 2 + .8); model.add(awning);
+      const shopfront = new THREE.Mesh(new THREE.BoxGeometry(b.w * .58, 2.15, .12), shopGlass);
+      shopfront.position.set(0, 1.65, b.d / 2 + .065); model.add(shopfront);
+    }
+    const rooftop = new THREE.Mesh(new THREE.BoxGeometry(b.w * .24, 1.2, b.d * .2), materials.concrete);
+    rooftop.position.set(b.w * .22, b.h + .95, -b.d * .2); model.add(rooftop);
+    scene.add(model);
   }
 
   // Houses, garden fences and small rural clusters make the edge of town feel inhabited.
@@ -355,37 +393,39 @@ export function createHandcraftedWorld(THREE, scene) {
   for (let z = -100; z <= 1100; z += 55) {
     for (const x of [560, 2240]) treeRecords.push({ x, z, scale: 5.5, pine: false, tint: hash(x, z, 6) });
   }
-  const trunkGeometry = new THREE.CylinderGeometry(.18, .3, 1, 6);
-  const broadGeometry = new THREE.SphereGeometry(.8, 8, 7);
-  const pineGeometry = new THREE.ConeGeometry(.8, 2.5, 7);
+  const trunkGeometry = new THREE.CylinderGeometry(.2, .38, 1, 9);
+  const broadGeometry = new THREE.IcosahedronGeometry(.8, 1);
+  const pineGeometry = new THREE.ConeGeometry(.8, 2.5, 9);
   const broadMat = new THREE.MeshStandardMaterial({ color: 0x3e6940, roughness: 1 });
   const pineMat = new THREE.MeshStandardMaterial({ color: 0x31583a, roughness: 1 });
   const trunkMesh = new THREE.InstancedMesh(trunkGeometry, materials.trunk, treeRecords.length);
-  const broadMesh = new THREE.InstancedMesh(broadGeometry, broadMat, treeRecords.length);
-  const pineMesh = new THREE.InstancedMesh(pineGeometry, pineMat, treeRecords.length);
+  const broadMesh = new THREE.InstancedMesh(broadGeometry, broadMat, treeRecords.length * 3);
+  const pineMesh = new THREE.InstancedMesh(pineGeometry, pineMat, treeRecords.length * 3);
   let broadCount = 0, pineCount = 0;
   for (const tree of treeRecords) {
-    const y = heightAt(tree.x, tree.z);
-    const s = tree.scale;
-    dummy.position.set(tree.x, y + s * .34, tree.z);
-    dummy.scale.set(s * .095, s * .72, s * .095);
-    dummy.rotation.set(0, tree.tint * Math.PI * 2, 0);
-    dummy.updateMatrix();
-    trunkMesh.setMatrixAt(broadCount + pineCount, dummy.matrix);
+    const y = heightAt(tree.x, tree.z), s = tree.scale;
+    dummy.position.set(tree.x, y + s * .43, tree.z);
+    dummy.scale.set(s * .12, s * .86, s * .12);
+    dummy.updateMatrix(); trunkMesh.setMatrixAt(broadCount + pineCount, dummy.matrix);
     if (tree.pine) {
-      dummy.position.set(tree.x, y + s * 1.14, tree.z);
-      dummy.scale.set(s * .72, s * 1.05, s * .72);
-      dummy.updateMatrix();
-      pineMesh.setMatrixAt(pineCount, dummy.matrix);
-      pineMesh.setColorAt(pineCount, new THREE.Color().setHSL(.31 + tree.tint * .05, .28, .23 + tree.tint * .08));
-      pineCount++;
+      for (let tier = 0; tier < 3; tier++) {
+        const tierScale = 1 - tier * .22;
+        dummy.position.set(tree.x, y + s * (.72 + tier * .39), tree.z);
+        dummy.scale.set(s * .7 * tierScale, s * .55, s * .7 * tierScale);
+        dummy.updateMatrix(); pineMesh.setMatrixAt(pineCount, dummy.matrix);
+        pineMesh.setColorAt(pineCount, new THREE.Color().setHSL(.30 + tree.tint * .06, .34, .2 + tree.tint * .1));
+        pineCount++;
+      }
     } else {
-      dummy.position.set(tree.x, y + s * 1.05, tree.z);
-      dummy.scale.set(s * .7, s * .82, s * .7);
-      dummy.updateMatrix();
-      broadMesh.setMatrixAt(broadCount, dummy.matrix);
-      broadMesh.setColorAt(broadCount, new THREE.Color().setHSL(.27 + tree.tint * .06, .3, .25 + tree.tint * .08));
-      broadCount++;
+      const offsets = [[0, .98, 0], [-.34, .83, .12], [.32, .88, -.16]];
+      for (const [ox, oy, oz] of offsets) {
+        dummy.position.set(tree.x + ox * s, y + oy * s, tree.z + oz * s);
+        dummy.scale.set(s * .52, s * .58, s * .5);
+        dummy.rotation.set(0, tree.tint * Math.PI * 2, 0);
+        dummy.updateMatrix(); broadMesh.setMatrixAt(broadCount, dummy.matrix);
+        broadMesh.setColorAt(broadCount, new THREE.Color().setHSL(.27 + tree.tint * .07, .32, .23 + tree.tint * .1));
+        broadCount++;
+      }
     }
     treeColliders.push({ x: tree.x, z: tree.z, radius: s * .22 });
   }
