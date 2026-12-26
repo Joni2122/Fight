@@ -256,7 +256,7 @@ export function createHandcraftedWorld(THREE, scene) {
     const floorH = 3.15;
     const h = floors * floorH;
     const colorIndex = Math.floor(hash(x, z, seed) * facadeColors.length);
-    buildingRecords.push({ x, z, w, d, h, ground, color: facadeColors[colorIndex], colorIndex });
+    buildingRecords.push({ x, z, w, d, h, ground, floors, color: facadeColors[colorIndex], colorIndex });
     const columns = w > 19 ? 3 : 2;
     for (let floor = 0; floor < floors; floor++) {
       const y = ground + floor * floorH + 1.55;
@@ -401,12 +401,12 @@ export function createHandcraftedWorld(THREE, scene) {
   const trunkMesh = new THREE.InstancedMesh(trunkGeometry, materials.trunk, treeRecords.length);
   const broadMesh = new THREE.InstancedMesh(broadGeometry, broadMat, treeRecords.length * 3);
   const pineMesh = new THREE.InstancedMesh(pineGeometry, pineMat, treeRecords.length * 3);
-  let broadCount = 0, pineCount = 0;
+  let broadCount = 0, pineCount = 0, treeIndex = 0;
   for (const tree of treeRecords) {
     const y = heightAt(tree.x, tree.z), s = tree.scale;
     dummy.position.set(tree.x, y + s * .43, tree.z);
     dummy.scale.set(s * .12, s * .86, s * .12);
-    dummy.updateMatrix(); trunkMesh.setMatrixAt(broadCount + pineCount, dummy.matrix);
+    dummy.updateMatrix(); trunkMesh.setMatrixAt(treeIndex++, dummy.matrix);
     if (tree.pine) {
       for (let tier = 0; tier < 3; tier++) {
         const tierScale = 1 - tier * .22;
