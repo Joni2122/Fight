@@ -21,16 +21,16 @@ export function createCityChunk(cx,cz,world,tileSize=48,chunkSize=16) {
   for (let lz=0;lz<chunkSize;lz++) for (let lx=0;lx<chunkSize;lx++) {
     const tx=cx*chunkSize+lx-8, tz=cz*chunkSize+lz-8;
     const tile=world.get(tx+','+tz);
-    if (!tile || tile.water || (tile.cityDensity||0)<.13) continue;
+    if (!tile || tile.water || (tile.cityDensity||0)<.24) continue;
     const density=Math.min(1,Math.max(0,(tile.cityDensity-.10)*2.1));
-    const count=1+Math.floor(random01(hash(tx,tz,4))*Math.min(3,1+density*2));
+    const count=1+(density>.72&&random01(hash(tx,tz,4))>.72?1:0);
     const ground=tile.elevation*.035;
     for(let i=0;i<count;i++) {
       const seed=hash(tx,tz,i+11), r1=random01(seed),r2=random01(seed+17),r3=random01(seed+39),r4=random01(seed+71);
       const width=7+r1*10, depth=7+r2*10;
       const height=11+Math.pow(r3,1.35)*(22+tile.cityDensity*120);
-      const wx=(cx*chunkSize+lx)*tileSize+(r1-.5)*(tileSize-width-5);
-      const wz=(cz*chunkSize+lz)*tileSize+(r2-.5)*(tileSize-depth-5);
+      const wx=(tx+.5)*tileSize+(r1-.5)*(tileSize-width-5);
+      const wz=(tz+.5)*tileSize+(r2-.5)*(tileSize-depth-5);
       const bodyMat=new THREE.MeshStandardMaterial({color:palette[Math.floor(r4*palette.length)],roughness:.82,metalness:.08});
       const building=new THREE.Group();
       building.position.set(wx,ground,wz);
@@ -40,7 +40,7 @@ export function createCityChunk(cx,cz,world,tileSize=48,chunkSize=16) {
       const roof=new THREE.Mesh(new THREE.BoxGeometry(width+0.5,0.65,depth+0.5),shared.roof);
       roof.position.y=height+.32;roof.castShadow=true;building.add(roof);
       const floors=Math.max(2,Math.floor(height/3.5));
-      for(let f=0;f<floors;f++) {
+      for(let f=0;f<Math.min(floors,8);f++) {
         const y=2.2+f*3.35;
         const windowStrip=new THREE.Mesh(new THREE.BoxGeometry(width*.78,.95,.07),shared.glass);
         windowStrip.position.set(0,y,depth/2+.045);building.add(windowStrip);
