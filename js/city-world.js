@@ -18,7 +18,6 @@ export function createCityChunk(cx,cz,world,tileSize=48,chunkSize=16) {
   const group = new THREE.Group();
   group.name = 'city-chunk-'+cx+'-'+cz;
   const colliders = [];
-  const baseGeo = new THREE.BoxGeometry(1,1,1);
   for (let lz=0;lz<chunkSize;lz++) for (let lx=0;lx<chunkSize;lx++) {
     const tx=cx*chunkSize+lx-8, tz=cz*chunkSize+lz-8;
     const tile=world.get(tx+','+tz);
@@ -37,7 +36,7 @@ export function createCityChunk(cx,cz,world,tileSize=48,chunkSize=16) {
       building.position.set(wx,ground,wz);
       building.rotation.y=(Math.floor(r1*4)*Math.PI/2);
       const body=new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),bodyMat);
-      body.position.y=height/2;body.castShadow=true;body.receiveShadow=true;building.add(body);
+      body.position.y=height/2;body.castShadow=true;body.receiveShadow=true;body.userData.ownedMaterial=true;building.add(body);
       const roof=new THREE.Mesh(new THREE.BoxGeometry(width+0.5,0.65,depth+0.5),shared.roof);
       roof.position.y=height+.32;roof.castShadow=true;building.add(roof);
       const floors=Math.max(2,Math.floor(height/3.5));
@@ -54,7 +53,7 @@ export function createCityChunk(cx,cz,world,tileSize=48,chunkSize=16) {
       }
       group.add(building);
       const center=new THREE.Vector3(wx,ground+height/2,wz);
-      const half=new THREE.Vector3(width/2,height/2,depth/2);
+      const quarterTurn=Math.round(building.rotation.y/(Math.PI/2))%2===1;const half=new THREE.Vector3((quarterTurn?depth:width)/2,height/2,(quarterTurn?width:depth)/2);
       // Conservative world-space AABB; rotation is snapped to quarter turns.
       colliders.push({min:center.clone().sub(half),max:center.clone().add(half),center,radius:Math.hypot(width,depth)*.5,top:ground+height});
     }
