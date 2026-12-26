@@ -17,13 +17,82 @@ document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const 
 let toastTimer;function toast(t){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;left:50%;top:20%;transform:translateX(-50%);padding:10px 18px;background:#08263be8;border:1px solid #6be4ff;border-radius:8px;color:white;z-index:10;pointer-events:none';document.body.append(el)}el.textContent=t;el.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.opacity=0,1400)}
 // The 50,000 JSONL world records are loaded from the repository and used for streamed terrain.
 const DATA_FILES=Array.from({length:10},(_,i)=>'./data/world-tiles-'+String(i+1).padStart(2,'0')+'.jsonl');
-const world=new Map();let worldReady=false;
-async function loadWorld(){try{const files=await Promise.all(DATA_FILES.map(async url=>{const r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status+' '+url);return r.text()}));for(const file of files)for(const line of file.split('\n')){if(!line.trim())continue;const t=JSON.parse(line);world.set(t.x+','+t.z,t)}worldReady=true;$('#worldStatus').textContent='WELTDATEN GELADEN · '+world.size.toLocaleString('de-DE')+' TILES';updateTerrain(true)}catch(err){console.error(err);$('#worldStatus').textContent='Welt-Daten konnten nicht geladen werden: '+err.message;}}
+const world=new Map();let worldReady=false;let filesLoaded=0;
+async function loadWorld(){
+  const status=$('#worldStatus');
+  const startButton=$('#start');
+  if(startButton)startButton.disabled=true;
+  try{
+    for(const url of DATA_FILES){
+      status.textContent='Welt wird geladen … Datei '+(filesLoaded+1)+'/'+DATA_FILES.length;
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),30000);
+      let response;
+      try{response=await fetch(url,{signal:controller.signal,cache:'force-cache'})}
+      finally{clearTimeout(timeout)}
+      if(!response.ok)throw new Error('HTTP '+response.status+' bei '+url);
+      const content=await response.text();
+      let parsed=0;
+      for(const line of content.split(/\\r?\\n/)){
+        if(!line.trim())continue;
+        const tile=JSON.parse(line);
+        if(Number.isFinite(tile.x)&&Number.isFinite(tile.z))world.set(tile.x+','+tile.z,tile);
+        parsed++;
+      }
+      filesLoaded++;
+      status.textContent='Welt wird geladen … '+filesLoaded+'/'+DATA_FILES.length+' Dateien · '+world.size.toLocaleString('de-DE')+' Tiles';
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+    }
+    if(world.size===0)throw new Error('Die Datendateien waren leer oder enthielten keine gültigen Tiles.');
+    worldReady=true;
+    updateTerrain(true);
+  }catch(err){
+    console.error('SKYBOUND world loading failed:',err);
+    status.textContent='Ladefehler: '+(err.name==='AbortError'?'Zeitüberschreitung beim Laden':err.message);
+    status.style.color='#ff8b7d';
+    if(startButton){startButton.disabled=false;startButton.textContent='OHNE WELTDATEN STARTEN'}
+  }
+}
 const TILE=48,CHUNK=16,activeChunks=new Map(),activeCities=new Map();
+const chunkQueue=[];const queuedChunks=new Set();let initialWorldBuilt=false;
 const biomeColors={desert:0xb69b62,mountains:0x777f82,forest:0x376b45,plains:0x78965c,ocean:0x286b91,tundra:0xaab9b5};
 function tileAt(x,z){return world.get(x+','+z)}
 function makeChunk(cx,cz){const positions=[],colors=[],indices=[];for(let z=0;z<=CHUNK;z++)for(let x=0;x<=CHUNK;x++){const t=tileAt(cx*CHUNK+x-8,cz*CHUNK+z-8);const h=t?(t.water?-10:t.elevation*.035):0;positions.push(x*TILE,h,z*TILE);const c=new THREE.Color(t?(t.water?biomeColors.ocean:(biomeColors[t.biome]||0x607b61)):0x526b54);colors.push(c.r,c.g,c.b)}for(let z=0;z<CHUNK;z++)for(let x=0;x<CHUNK;x++){const a=z*(CHUNK+1)+x,b=a+1,c=a+CHUNK+1,d=c+1;indices.push(a,c,b,b,c,d)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide}));mesh.position.set(cx*CHUNK*TILE,0,cz*CHUNK*TILE);mesh.receiveShadow=true;scene.add(mesh);const city=createCityChunk(cx,cz,world,TILE,CHUNK);scene.add(city.group);activeCities.set(cx+','+cz,city);return mesh}
-function updateTerrain(force=false){if(!worldReady)return;const tx=Math.floor(jet.position.x/(TILE*CHUNK)),tz=Math.floor(jet.position.z/(TILE*CHUNK));for(let z=tz-1;z<=tz+1;z++)for(let x=tx-1;x<=tx+1;x++){const id=x+','+z;if(!activeChunks.has(id))activeChunks.set(id,makeChunk(x,z))}for(const [id,m] of activeChunks){const [x,z]=id.split(',').map(Number);if(Math.abs(x-tx)>1||Math.abs(z-tz)>1){scene.remove(m);m.geometry.dispose();m.material.dispose();activeChunks.delete(id);const city=activeCities.get(id);if(city){scene.remove(city.group);city.group.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.userData.ownedMaterial&&o.material)o.material.dispose()}});activeCities.delete(id)}}}}
+function updateTerrain(force=false){
+  if(!worldReady)return;
+  const tx=Math.floor(jet.position.x/(TILE*CHUNK)),tz=Math.floor(jet.position.z/(TILE*CHUNK));
+  for(let z=tz-1;z<=tz+1;z++)for(let x=tx-1;x<=tx+1;x++){
+    const id=x+','+z;
+    if(!activeChunks.has(id)&&!queuedChunks.has(id)){chunkQueue.push({x,z,id});queuedChunks.add(id)}
+  }
+  for(const [id,m] of activeChunks){
+    const [x,z]=id.split(',').map(Number);
+    if(Math.abs(x-tx)>1||Math.abs(z-tz)>1){
+      scene.remove(m);m.geometry.dispose();m.material.dispose();activeChunks.delete(id);
+      const city=activeCities.get(id);
+      if(city){scene.remove(city.group);city.group.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.userData.ownedMaterial&&o.material)o.material.dispose()}});activeCities.delete(id)}
+    }
+  }
+  // Build at most one terrain/city chunk per frame to avoid freezing the browser.
+  const next=chunkQueue.shift();
+  if(next){
+    queuedChunks.delete(next.id);
+    if(Math.abs(next.x-tx)<=1&&Math.abs(next.z-tz)<=1&&!activeChunks.has(next.id)){
+      activeChunks.set(next.id,makeChunk(next.x,next.z));
+    }
+  }
+  if(!initialWorldBuilt&&activeChunks.size>0){
+    initialWorldBuilt=true;
+    const startButton=$('#start');
+    if(startButton){startButton.disabled=false;startButton.textContent='FLUG STARTEN'}
+  }
+  const status=$('#worldStatus');
+  if(status){
+    if(!initialWorldBuilt)status.textContent='Welt wird aufgebaut …';
+    else if(chunkQueue.length)status.textContent='WELT AKTIV · '+activeChunks.size+' GELÄNDE-CHUNKS · '+world.size.toLocaleString('de-DE')+' TILES';
+    else status.textContent='WELT BEREIT · '+world.size.toLocaleString('de-DE')+' TILES';
+  }
+}
 loadWorld();
 const enemies=[],enemyMat=material(0xe56c4e,.45,.3);function spawnEnemy(){const e=new THREE.Group();e.add(new THREE.Mesh(new THREE.OctahedronGeometry(9,1),enemyMat));const w=new THREE.Mesh(new THREE.BoxGeometry(38,1.5,8),mats.dark);e.add(w);e.position.set((Math.random()-.5)*600,180+Math.random()*350,jet.position.z-700-Math.random()*1300);e.userData={hp:3,phase:Math.random()*6,alive:true};scene.add(e);enemies.push(e)}for(let i=0;i<10;i++)spawnEnemy();
 const shots=[],missiles=[];let speed=180,heading=0,pitch=0,roll=0,score=0,health=100,lastFire=0,lastMissile=0,paused=false,walking=false,walkHeading=0,crashed=false,crashTimer=0,shake=0,previousY=240;const crashParticles=[];const walker=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(1.2,3,4,8),material(0x263e58));body.position.y=2.5;walker.add(body);scene.add(walker);walker.visible=false;
