@@ -33,7 +33,7 @@ async function loadWorld(){
       if(!response.ok)throw new Error('HTTP '+response.status+' bei '+url);
       const content=await response.text();
       let parsed=0;
-      for(const line of content.split(/\\r?\\n/)){
+      for(const line of content.split(/\r?\n/)){
         if(!line.trim())continue;
         const tile=JSON.parse(line);
         if(Number.isFinite(tile.x)&&Number.isFinite(tile.z))world.set(tile.x+','+tile.z,tile);
@@ -50,7 +50,7 @@ async function loadWorld(){
     console.error('SKYBOUND world loading failed:',err);
     status.textContent='Ladefehler: '+(err.name==='AbortError'?'Zeitüberschreitung beim Laden':err.message);
     status.style.color='#ff8b7d';
-    if(startButton){startButton.disabled=false;startButton.textContent='OHNE WELTDATEN STARTEN'}
+    if(startButton){startButton.disabled=true;startButton.textContent='WELT NICHT VERFÜGBAR'}
   }
 }
 const TILE=48,CHUNK=16,activeChunks=new Map(),activeCities=new Map();
