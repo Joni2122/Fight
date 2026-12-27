@@ -2,7 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/loaders/GLTFLoader.js';
 import { createWalker } from './character.js';
 import { createBuildingInterior } from './places.js';
-import { createOSMWorld } from './osm-world.js?v=perf-stability-6';
+import { createHandcraftedWorld } from './world-map.js?v=mountain-world-1';
 import { installWorldModels } from './world-assets.js?v=perf-stability-6';
 
 const $ = (selector) => document.querySelector(selector);
@@ -51,7 +51,9 @@ sun.shadow.camera.far = 18000;
 sun.shadow.bias = -.00015;
 scene.add(sun);
 
-const world = await createOSMWorld(THREE, scene, status);
+status.textContent = 'PROZEDURALE GEBIRGSWELT WIRD AUFGEBAUT …';
+const world = createHandcraftedWorld(THREE, scene);
+status.textContent = 'GEBIRGSWELT BEREIT · EIGENE 3D-LANDSCHAFT';
 if (world.mapSource !== 'OpenStreetMap') $('#mapAttribution')?.classList.add('hidden');
 const aircraftRoot = new THREE.Group();
 scene.add(aircraftRoot);
