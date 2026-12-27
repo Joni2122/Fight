@@ -1,4 +1,4 @@
-const modelUrl = (file) => new URL(`../assets/models/${file}`, import.meta.url).href;
+const modelUrl = (file) => new URL('../assets/models/' + file, import.meta.url).href;
 
 const MODEL_URLS = {
   houseSimple: modelUrl('house-simple.glb'),
@@ -21,7 +21,14 @@ const MODEL_URLS = {
   suburbanE: modelUrl('suburban-e.glb'),
   suburbanH: modelUrl('suburban-h.glb'),
   treeBroad: modelUrl('tree-large.glb'),
-  treePine: modelUrl('tree-small.glb')
+  treePine: modelUrl('tree-small.glb'),
+  carSedan: modelUrl('car-sedan.glb'),
+  carElectric: modelUrl('car-electric.glb'),
+  carTaxi: modelUrl('car-taxi.glb'),
+  carBus: modelUrl('car-bus.glb'),
+  carTruck: modelUrl('car-truck.glb'),
+  trainStation: modelUrl('train-station.glb'),
+  busStop: modelUrl('bus-stop.glb')
 };
 
 function cloneAndFit(THREE, source, slot) {
@@ -44,25 +51,77 @@ function cloneAndFit(THREE, source, slot) {
   model.position.y += (slot.ground || 0) - fitted.min.y;
   model.position.z += (slot.z || 0) - center.z;
   model.traverse((object) => {
-    if (object.isMesh) {
-      object.castShadow = true;
-      object.receiveShadow = true;
-      if (object.material) {
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        for (const material of materials) {
-          if ('roughness' in material) material.roughness = Math.max(.28, material.roughness ?? .7);
-        }
-      }
+    if (!object.isMesh) return;
+    object.castShadow = true;
+    object.receiveShadow = true;
+    const list = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of list) {
+      if ('roughness' in material) material.roughness = Math.max(.34, material.roughness ?? .75);
     }
   });
   return model;
 }
 
-export async function installWorldModels(THREE, loader, world, onStatus = () => {}) {
-  const entries = Object.entries(MODEL_URLS);
+function installTreeInstances(THREE, source, slots, scene) {
+  if (!slots.length) return 0;
+  source.updateMatrixWorld(true);
+  const modelBounds = new THREE.Box3().setFromObject(source);
+  const modelSize = modelBounds.getSize(new THREE.Vector3());
+  const modelCenter = modelBounds.getCenter(new THREE.Vector3());
+  const baseHeight = Math.max(.05, modelSize.y);
+  const meshes = [];
+  source.traverse((object) => {
+    if (object.isMesh) meshes.push(object);
+  });
+  if (!meshes.length) return 0;
+
+  const originShift = new THREE.Vector3(-modelCenter.x, -modelBounds.min.y, -modelCenter.z);
+  for (const sourceMesh of meshes) {
+    const geometry = sourceMesh.geometry.clone();
+    geometry.applyMatrix4(sourceMesh.matrixWorld);
+    geometry.translate(originShift.x, originShift.y, originShift.z);
+    const instanced = new THREE.InstancedMesh(geometry, sourceMesh.material, slots.length);
+    instanced.castShadow = true;
+    instanced.receiveShadow = true;
+    const position = new THREE.Vector3();
+    const scale = new THREE.Vector3();
+    const quaternion = new THREE.Quaternion();
+    const matrix = new THREE.Matrix4();
+
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
+      const factor = slot.height / baseHeight;
+      position.set(slot.x, slot.ground, slot.z);
+      quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), slot.rotation || 0);
+      scale.set(factor, factor, factor);
+      matrix.compose(position, quaternion, scale);
+      instanced.setMatrixAt(i, matrix);
+      if (slot.group) slot.group.visible = false;
+    }
+    instanced.count = slots.length;
+    instanced.instanceMatrix.needsUpdate = true;
+    instanced.computeBoundingSphere();
+    scene.add(instanced);
+  }
+  return slots.length;
+}
+
+export async function installWorldModels(THREE, loader, world, onStatus = () => {}, scene) {
+  const buildingSlots = world.buildingSlots || [];
+  const treeSlots = world.treeSlots || [];
+  const stationSlots = world.stationSlots || [];
+  const busStopSlots = world.busStopSlots || [];
+  const required = new Set([
+    ...buildingSlots.map(slot => slot.asset),
+    ...treeSlots.map(slot => slot.asset),
+    ...stationSlots.map(slot => slot.asset),
+    ...busStopSlots.map(slot => slot.asset),
+    ...(world.vehicleModelNames || [])
+  ]);
+  const entries = Array.from(required).filter(name => MODEL_URLS[name]).map(name => [name, MODEL_URLS[name]]);
   const loaded = new Map();
   let finished = 0;
-  const results = await Promise.all(entries.map(async ([name, url]) => {
+  await Promise.all(entries.map(async ([name, url]) => {
     try {
       const gltf = await loader.loadAsync(url);
       loaded.set(name, gltf.scene);
@@ -70,17 +129,17 @@ export async function installWorldModels(THREE, loader, world, onStatus = () => 
       console.warn('3D-Modell konnte nicht geladen werden:', name, error);
     } finally {
       finished++;
-      onStatus(`3D-Modelle ${finished}/${entries.length} geladen …`);
+      onStatus('3D-Modelle ' + finished + '/' + entries.length + ' geladen …');
     }
   }));
 
   let buildings = 0;
-  for (const slot of world.buildingSlots || []) {
+  for (const slot of buildingSlots) {
     const source = loaded.get(slot.asset);
     if (!source) continue;
     try {
       const model = cloneAndFit(THREE, source, { ...slot, x: 0, z: 0, ground: 0 });
-      slot.fallback.visible = false;
+      if (slot.fallback) slot.fallback.visible = false;
       slot.group.add(model);
       buildings++;
     } catch (error) {
@@ -88,30 +147,43 @@ export async function installWorldModels(THREE, loader, world, onStatus = () => 
     }
   }
 
-  let trees = 0;
-  for (const slot of world.treeSlots || []) {
+  let stations = 0;
+  for (const slot of [...stationSlots, ...busStopSlots]) {
     const source = loaded.get(slot.asset);
     if (!source) continue;
     try {
-      const model = cloneAndFit(THREE, source, {
-        x: 0, z: 0, ground: 0, rotation: slot.rotation,
-        width: slot.height * .72, depth: slot.height * .72,
-        maxHeight: slot.height
-      });
-      // GLB trees are centered and fitted to the planted tree's target height.
-      const bounds = new THREE.Box3().setFromObject(model);
-      const center = bounds.getCenter(new THREE.Vector3());
-      model.position.x -= center.x;
-      model.position.z -= center.z;
-      model.position.y -= bounds.min.y;
-      slot.fallback.visible = false;
+      const model = cloneAndFit(THREE, source, { ...slot, x: 0, z: 0, ground: 0 });
+      if (slot.fallback) slot.fallback.visible = false;
       slot.group.add(model);
-      trees++;
+      stations++;
     } catch (error) {
-      console.warn('Baummodell fehlgeschlagen:', slot.asset, error);
+      console.warn('Haltestellenmodell fehlgeschlagen:', slot.asset, error);
     }
   }
 
-  onStatus(`WELT BEREIT · ${buildings} 3D-GEBÄUDE · ${trees} 3D-BÄUME`);
-  return { buildings, trees, loadedModels: loaded.size, failedModels: entries.length - loaded.size };
+  let trees = 0;
+  for (const asset of ['treeBroad', 'treePine']) {
+    const source = loaded.get(asset);
+    const slots = treeSlots.filter(slot => slot.asset === asset);
+    if (!source || !slots.length) continue;
+    try {
+      trees += installTreeInstances(THREE, source, slots, scene || world.scene);
+    } catch (error) {
+      console.warn('Baummodell fehlgeschlagen:', asset, error);
+    }
+  }
+
+  world.vehicleModelSources = {};
+  for (const asset of world.vehicleModelNames || []) {
+    if (loaded.has(asset)) world.vehicleModelSources[asset] = loaded.get(asset);
+  }
+
+  if (world.treeFallbackMeshes) {
+    for (const asset of ['treeBroad', 'treePine']) {
+      if (!loaded.has(asset)) continue;
+      for (const mesh of world.treeFallbackMeshes[asset] || []) mesh.visible = false;
+    }
+  }
+  onStatus('WELT BEREIT · ' + buildings + ' 3D-GEBÄUDE · ' + stations + ' BAHNHOFSMODELLE · ' + trees + ' INSTANZIERTE 3D-BÄUME');
+  return { buildings, stations, trees, loadedModels: loaded.size, failedModels: entries.length - loaded.size };
 }

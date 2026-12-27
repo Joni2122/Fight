@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#07111e">
   <title>SKYBOUND — Flight & Exploration</title>
-  <link rel="stylesheet" href="./styles/main.css?v=world-physics-districts-4">
+  <link rel="stylesheet" href="./styles/main.css?v=osm-neckar-region-3">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js"}}</script>
 </head>
 <body>
@@ -13,19 +13,20 @@
   <section id="menu" class="panel">
     <div class="eyebrow">SKYBOUND // FLIGHT & EXPLORATION</div>
     <h1>FLY OUT.<br>EXPLORE.</h1>
-    <p>Eine zusammenhängende Open World mit klaren Stadtvierteln, Flughafen, mehreren Bergzügen, Wäldern, Fluss und Eisenbahn. Gebäude besitzen eigene Eingänge und Innenräume; Straßen, Rollfeld und Schienen folgen dem Gelände.</p>
-    <div class="feature-row"><span>FESTE HANDGEBAUTE KARTE</span><span>3D-PASSAGIERFLUGZEUGE</span><span>AUTOS ZUM FAHREN</span></div>
+    <p>Eine echte Region aus OpenStreetMap mit Stadt, Dörfern, Wäldern, Fluss, Flughafen, Bahnhöfen, Straßen und Bahnstrecken. Das Gelände wird aus offenen Höhendaten aufgebaut.</p>
+    <div class="feature-row"><span>ECHTE OPENSTREETMAP-REGION</span><span>3D-PASSAGIERFLUGZEUGE</span><span>AUTOS ZUM FAHREN</span></div>
     <div class="controls">
       <p><b>Fliegen:</b> Maus/Pfeile steuern · R/F Schub · Shift Zusatzschub · Q/E Seitenruder. Space = abspringen, danach Fallschirm öffnen/schließen. Gebäude, Bäume, Gelände und Wasser verursachen Kollisionen.</p>
-      <p><b>Zu Fuß (Ego-Perspektive):</b> W/S vor/zurück · A/D seitwärts · Maus umsehen · Shift rennen · Space springen · E Türen/Autos · F ins geparkte Flugzeug. Auf dem Handy über die Welt wischen.</p>
-      <p><b>Autos und Gebäude:</b> E öffnet Türen, betritt Innenräume und steigt in Autos ein. F besteigt das geparkte Flugzeug. Im Auto W/S fahren, A/D lenken.</p>
+      <p><b>Zu Fuß:</b> W/S laufen · A/D seitwärts · Shift rennen · Space springen · E Türen/Autos · F ins Flugzeug · V Auto rufen · T am Bahnhof in den Zug. Auf dem Handy über die Welt wischen.</p>
+      <p><b>Fahrzeuge:</b> E steigt in Autos und Gebäude ein. V ruft ein Auto an die nächste Straße. T steigt am Bahnhof in den Zug. Im Auto W/S fahren, A/D lenken; im Zug W beschleunigen, S bremsen. Autos bleiben auf dem Straßennetz.</p>
       <p><b>Mobil:</b> Querformat empfohlen; Touch-Steuerung, Interaktionsknopf und Wischsteuerung für die Ego-Kamera.</p>
     </div>
     <div class="row"><button id="start" class="primary">SPIEL STARTEN</button><button id="reset">ZURÜCKSETZEN</button></div>
     <small id="worldStatus">Feste Karte wird aufgebaut …</small>
   </section>
+  <div id="mapAttribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">ODbL 1.0</a> · Terrain: <a href="https://www.mapzen.com/" target="_blank" rel="noreferrer">© Mapzen</a></div>
   <div id="hud">
-    <div class="hudbox top">SKYBOUND <span class="accent">// EXPLORATION</span></div>
+    <div class="hudbox top">SKYBOUND <span class="accent">// REAL WORLD REGION</span></div>
     <div class="hudbox stats">MODUS <b id="mode">PILOT</b><br>FAHRZEUG <b id="planeStatus">A320</b><br>SPD <b id="speed">000</b> KM/H<br>HÖHE <b id="alt">000</b> M<br>HDG <b id="heading">000</b>°</div>
     <div id="interactionMessage" class="interaction"></div>
     <div id="controlHint" class="hudbox bottom">E AUSSTEIGEN · R/F SCHUB · MAUS STEUERT · ESC PAUSE</div>
@@ -33,7 +34,7 @@
   <div id="toast"></div>
   <div id="touchControls">
     <div class="touch-cluster"><button data-key="KeyW">▲</button><div class="touch-line"><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div></div>
-    <div class="touch-cluster right"><button data-key="ShiftLeft">RENNEN / BOOST</button><button data-key="KeyR">SCHUB +</button><button data-key="KeyF">SCHUB − / EINSTEIGEN</button><button id="interactButton">INTERAGIEREN (E)</button><button id="jumpButton">SPRINGEN</button><button id="boardButton">FLUGZEUG (F)</button><button id="parachuteButton">ABSCHPRINGEN</button></div>
+    <div class="touch-cluster right"><button data-key="ShiftLeft">RENNEN / BOOST</button><button data-key="KeyR">SCHUB +</button><button data-key="KeyF">SCHUB − / EINSTEIGEN</button><button id="interactButton">INTERAGIEREN (E)</button><button id="jumpButton">SPRINGEN</button><button id="boardButton">FLUGZEUG (F)</button><button id="callCarButton">AUTO (V)</button><button id="trainButton">ZUG (T)</button><button id="parachuteButton">ABSCHPRINGEN</button></div>
   </div>
   <section id="pause" class="panel hidden"><div class="eyebrow">SIMULATION ANGEHALTEN</div><h1>PAUSE</h1><p>Dein Flug und die Welt sind angehalten.</p><div class="row"><button id="resume" class="primary">WEITER</button><button id="pauseBtn">PAUSE</button></div></section>
   <section id="crashOverlay" class="panel crash-panel hidden"><div class="eyebrow">FLUGZEUG-KOLLISION</div><h1>ABSTURZ</h1><p id="crashReason">Das Flugzeug ist mit einem Objekt kollidiert.</p><div class="row"><button id="crashReset" class="primary">NEU STARTEN</button></div><small>Drücke R, um die Simulation zurückzusetzen.</small></section>
@@ -41,6 +42,6 @@
     window.addEventListener('error', event => { const node = document.getElementById('worldStatus'); if (node) node.textContent = 'SPIELFEHLER: ' + event.message; });
     window.addEventListener('unhandledrejection', event => { const node = document.getElementById('worldStatus'); if (node) node.textContent = 'LADEFEHLER: ' + String(event.reason); });
   </script>
-  <script type="module" src="./js/main.js?v=world-physics-districts-4"></script>
+  <script type="module" src="./js/main.js?v=osm-neckar-region-3"></script>
 </body>
 </html>

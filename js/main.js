@@ -1,21 +1,23 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/loaders/GLTFLoader.js';
 import { createWalker } from './character.js';
-import { createBakery, createHome, createBuildingInterior } from './places.js';
-import { createHandcraftedWorld } from './world-map.js?v=world-physics-districts-4';
-import { installWorldModels } from './world-assets.js?v=world-physics-districts-4';
+import { createBuildingInterior } from './places.js';
+import { createOSMWorld } from './osm-world.js?v=osm-region-real-world-3';
+import { installWorldModels } from './world-assets.js?v=osm-region-real-world-3';
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $('#gameCanvas');
 const status = $('#worldStatus');
 const message = $('#interactionMessage');
 const loader = new GLTFLoader();
+$('#start').disabled = true;
+$('#start').textContent = 'KARTE WIRD GELADEN …';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fc8df);
-scene.fog = new THREE.Fog(0x9fc8df, 1700, 8500);
+scene.fog = new THREE.Fog(0x9fc8df, 6500, 18500);
 
-const camera = new THREE.PerspectiveCamera(67, innerWidth / innerHeight, .1, 14000);
+const camera = new THREE.PerspectiveCamera(67, innerWidth / innerHeight, .1, 30000);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
@@ -30,16 +32,17 @@ const sun = new THREE.DirectionalLight(0xffedce, 2.2);
 sun.position.set(-900, 1450, 650);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -3800;
-sun.shadow.camera.right = 3800;
-sun.shadow.camera.top = 3800;
-sun.shadow.camera.bottom = -3800;
+sun.shadow.camera.left = -8200;
+sun.shadow.camera.right = 8200;
+sun.shadow.camera.top = 8200;
+sun.shadow.camera.bottom = -8200;
 sun.shadow.camera.near = 10;
-sun.shadow.camera.far = 6000;
+sun.shadow.camera.far = 18000;
 sun.shadow.bias = -.00015;
 scene.add(sun);
 
-const world = createHandcraftedWorld(THREE, scene);
+const world = await createOSMWorld(THREE, scene, status);
+if (world.mapSource !== 'OpenStreetMap') $('#mapAttribution')?.classList.add('hidden');
 const aircraftRoot = new THREE.Group();
 scene.add(aircraftRoot);
 
@@ -231,8 +234,6 @@ function addPlace(place) {
   places.push(place);
   scene.add(place.group);
 }
-addPlace(createBakery(THREE, 845, world.heightAt(845, 520), 520));
-addPlace(createHome(THREE, 1035, world.heightAt(1035, 520), 520));
 for (const building of world.enterableBuildings || []) addPlace(createBuildingInterior(THREE, building));
 
 const carMaterials = {
@@ -247,6 +248,11 @@ const carMaterials = {
 
 function makeCar(index) {
   const root = new THREE.Group();
+  root.userData.fallbackMeshes = [];
+  root.userData.vehicleAsset = index % 17 === 0 ? 'carBus'
+    : index % 11 === 0 ? 'carTruck'
+      : index % 7 === 0 ? 'carTaxi'
+        : index % 3 === 0 ? 'carElectric' : 'carSedan';
   const paint = carMaterials.body[index % carMaterials.body.length];
   const add = (geometry, material, x, y, z) => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -254,6 +260,7 @@ function makeCar(index) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     root.add(mesh);
+    root.userData.fallbackMeshes.push(mesh);
     return mesh;
   };
   add(new THREE.BoxGeometry(2.05, .62, 4.65), paint, 0, .78, 0);
@@ -270,10 +277,12 @@ function makeCar(index) {
       wheel.rotation.z = Math.PI / 2;
       wheel.castShadow = true;
       root.add(wheel);
+      root.userData.fallbackMeshes.push(wheel);
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .27, 12), carMaterials.rim);
       hub.position.copy(wheel.position);
       hub.rotation.z = Math.PI / 2;
       root.add(hub);
+      root.userData.fallbackMeshes.push(hub);
     }
   }
   add(new THREE.BoxGeometry(.54, .12, .08), carMaterials.rim, 0, .7, -2.39);
@@ -282,9 +291,46 @@ function makeCar(index) {
   return root;
 }
 
+function applyVehicleModel(group) {
+  if (!group || group.userData.modelAttached) return;
+  const source = world.vehicleModelSources?.[group.userData.vehicleAsset];
+  if (!source) return;
+  try {
+    const model = source.clone(true);
+    const asset = group.userData.vehicleAsset;
+    const target = asset === 'carBus' ? { x: 2.7, y: 3.1, z: 10.5 }
+      : asset === 'carTruck' ? { x: 2.7, y: 3.2, z: 7.8 }
+        : { x: 2.1, y: 1.9, z: 4.7 };
+    model.rotation.y = 0;
+    model.scale.set(1, 1, 1);
+    const initial = new THREE.Box3().setFromObject(model);
+    const size = initial.getSize(new THREE.Vector3());
+    const scale = Math.min(
+      target.x / Math.max(size.x, .001),
+      target.y / Math.max(size.y, .001),
+      target.z / Math.max(size.z, .001)
+    );
+    model.scale.setScalar(scale);
+    const fitted = new THREE.Box3().setFromObject(model);
+    const center = fitted.getCenter(new THREE.Vector3());
+    model.position.set(-center.x, -fitted.min.y, -center.z);
+    model.traverse(object => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = true;
+    });
+    for (const mesh of group.userData.fallbackMeshes || []) mesh.visible = false;
+    group.add(model);
+    group.userData.modelAttached = true;
+  } catch (error) {
+    console.warn('Fahrzeugmodell konnte nicht eingesetzt werden:', asset, error);
+  }
+}
+
 const vehicles = world.carSpawns.map((spawn, index) => {
   const group = makeCar(index);
-  group.position.set(spawn.x, world.heightAt(spawn.x, spawn.z) + .03, spawn.z);
+  const road = world.findNearestRoad?.(spawn.x, spawn.z);
+  group.position.set(spawn.x, road?.height ?? world.heightAt(spawn.x, spawn.z) + .22, spawn.z);
   group.rotation.y = spawn.yaw;
   scene.add(group);
   return { group, speed: 0, yaw: spawn.yaw, occupied: false, index };
@@ -292,39 +338,58 @@ const vehicles = world.carSpawns.map((spawn, index) => {
 let currentVehicle = null;
 
 const trafficVehicles = [];
-const trafficRoute = world.trafficRoutes?.[0] || [
-  { x: 650, z: -180 }, { x: 2150, z: -180 },
-  { x: 2150, z: 1180 }, { x: 650, z: 1180 }
-];
-const trafficLengths = trafficRoute.map((p, i) => Math.hypot(
-  trafficRoute[(i + 1) % trafficRoute.length].x - p.x,
-  trafficRoute[(i + 1) % trafficRoute.length].z - p.z
-));
-const trafficLoopLength = trafficLengths.reduce((a, b) => a + b, 0);
-for (let i = 0; i < 10; i++) {
+const trafficRouteData = (world.trafficRoutes || []).filter(route => route && route.length >= 2).map((points) => {
+  const lengths = [];
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    const length = Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
+    lengths.push(length);
+    total += length;
+  }
+  return { points, lengths, total, closed: world.mapSource !== 'OpenStreetMap' };
+}).filter(route => route.total > 150);
+for (let i = 0; i < Math.min(20, trafficRouteData.length * 2); i++) {
+  const routeIndex = i % trafficRouteData.length;
+  const route = trafficRouteData[routeIndex];
   const group = makeCar(i + 2);
   scene.add(group);
   trafficVehicles.push({
-    group, distance: i / 10 * trafficLoopLength,
-    speed: 13.5 + (i % 3) * 1.8,
-    lane: i % 2 ? -2.0 : 2.0
+    group, routeIndex,
+    distance: (i / Math.max(1, Math.min(20, trafficRouteData.length * 2))) * route.total,
+    direction: i % 2 ? -1 : 1,
+    speed: 8.5 + (i % 5) * 1.9,
+    lane: i % 2 ? -1.55 : 1.55,
+    index: i + 2
   });
 }
 function updateTraffic(dt) {
   for (const car of trafficVehicles) {
-    car.distance = (car.distance + car.speed * dt) % trafficLoopLength;
-    let distance = car.distance, segment = 0;
-    while (segment < trafficLengths.length - 1 && distance > trafficLengths[segment]) {
-      distance -= trafficLengths[segment++];
+    const route = trafficRouteData[car.routeIndex];
+    if (!route || route.total < 1) continue;
+    car.distance += car.direction * car.speed * dt;
+    if (route.closed) {
+      car.distance = (car.distance % route.total + route.total) % route.total;
+    } else if (car.distance > route.total) {
+      car.distance = route.total;
+      car.direction = -1;
+    } else if (car.distance < 0) {
+      car.distance = 0;
+      car.direction = 1;
     }
-    const a = trafficRoute[segment], b = trafficRoute[(segment + 1) % trafficRoute.length];
-    const length = trafficLengths[segment];
-    const t = distance / length;
-    const dx = (b.x - a.x) / length, dz = (b.z - a.z) / length;
+    let distance = car.distance, segment = 0;
+    while (segment < route.lengths.length - 1 && distance > route.lengths[segment]) {
+      distance -= route.lengths[segment++];
+    }
+    const a = route.points[segment], b = route.points[Math.min(route.points.length - 1, segment + 1)];
+    const length = Math.max(.001, route.lengths[segment] || 1);
+    const t = Math.max(0, Math.min(1, distance / length));
+    const dx = (b.x - a.x) / length * car.direction;
+    const dz = (b.z - a.z) / length * car.direction;
     const nx = dz, nz = -dx;
     const x = THREE.MathUtils.lerp(a.x, b.x, t) + nx * car.lane;
     const z = THREE.MathUtils.lerp(a.z, b.z, t) + nz * car.lane;
-    car.group.position.set(x, world.heightAt(x, z) + .03, z);
+    const roadSurface = world.findNearestRoad?.(x, z);
+    car.group.position.set(x, roadSurface?.height ?? world.heightAt(x, z) + .22, z);
     car.group.rotation.y = Math.atan2(-dx, -dz);
   }
 }
@@ -379,28 +444,43 @@ let jumpGrounded = true;
 let crashReason = '';
 
 const runway = world.runway;
-const groundAtSpawn = world.heightAt(384, 620);
-aircraftRoot.position.set(384, groundAtSpawn + .45, 620);
-camera.position.set(384, groundAtSpawn + 25, 690);
+function getFlightSpawn() {
+  const offset = runway.halfLength * .42;
+  const x = runway.x + Math.sin(runway.yaw) * offset;
+  const z = runway.z + Math.cos(runway.yaw) * offset;
+  return { x, z, y: world.heightAt(x, z) + .45 };
+}
+const initialFlightSpawn = getFlightSpawn();
+aircraftRoot.position.set(initialFlightSpawn.x, initialFlightSpawn.y, initialFlightSpawn.z);
+heading = runway.yaw;
+camera.position.set(initialFlightSpawn.x, initialFlightSpawn.y + 22, initialFlightSpawn.z + 75);
 camera.lookAt(aircraftRoot.position);
 
 function distanceXZ(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 function isOnRunway(position) {
-  return Math.abs(position.x - runway.x) <= runway.halfWidth + 4
-    && Math.abs(position.z - runway.z) <= runway.halfLength + 20;
+  const dx = position.x - runway.x, dz = position.z - runway.z;
+  const forwardX = -Math.sin(runway.yaw), forwardZ = -Math.cos(runway.yaw);
+  const rightX = Math.cos(runway.yaw), rightZ = -Math.sin(runway.yaw);
+  const along = dx * forwardX + dz * forwardZ;
+  const across = dx * rightX + dz * rightZ;
+  return Math.abs(across) <= runway.halfWidth + 5 && Math.abs(along) <= runway.halfLength + 24;
 }
 function collidesWithWorld(x, z, radius = .6, ignoredVehicle = null, allowWater = false) {
   const b = world.bounds;
   if (!allowWater && world.waterAt(x, z) !== null) return true;
   if (x < b.minX + 30 || x > b.maxX - 30 || z < b.minZ + 30 || z > b.maxZ - 30) return true;
-  for (const box of world.solids) {
-    const closestX = THREE.MathUtils.clamp(x, box.minX, box.maxX);
-    const closestZ = THREE.MathUtils.clamp(z, box.minZ, box.maxZ);
-    if (Math.hypot(x - closestX, z - closestZ) < radius) return true;
-  }
-  for (const tree of world.treeColliders) {
-    if (Math.abs(tree.x - x) > tree.radius + radius || Math.abs(tree.z - z) > tree.radius + radius) continue;
-    if (Math.hypot(tree.x - x, tree.z - z) < tree.radius + radius) return true;
+  if (world.collidesGround) {
+    if (world.collidesGround(x, z, radius)) return true;
+  } else {
+    for (const box of world.solids) {
+      const closestX = THREE.MathUtils.clamp(x, box.minX, box.maxX);
+      const closestZ = THREE.MathUtils.clamp(z, box.minZ, box.maxZ);
+      if (Math.hypot(x - closestX, z - closestZ) < radius) return true;
+    }
+    for (const tree of world.treeColliders) {
+      if (Math.abs(tree.x - x) > tree.radius + radius || Math.abs(tree.z - z) > tree.radius + radius) continue;
+      if (Math.hypot(tree.x - x, tree.z - z) < tree.radius + radius) return true;
+    }
   }
   for (const building of world.enterableBuildings || []) {
       const minX = building.x - building.width / 2;
@@ -418,6 +498,16 @@ function collidesWithWorld(x, z, radius = .6, ignoredVehicle = null, allowWater 
   for (const vehicle of vehicles) {
     if (vehicle === ignoredVehicle || vehicle.occupied) continue;
     if (distanceXZ({ x, z }, vehicle.group.position) < 2.9 + radius) return true;
+  }
+  for (const trafficCar of trafficVehicles) {
+    if (distanceXZ({ x, z }, trafficCar.group.position) < 3.4 + radius) return true;
+  }
+  if (trainRoot.visible && mode !== 'train') {
+    const trainAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(trainRoot.quaternion).normalize();
+    for (const offset of [-10, 10, 30, 50, 70, 90]) {
+      const carriage = trainRoot.position.clone().addScaledVector(trainAxis, offset);
+      if (distanceXZ({ x, z }, carriage) < 5.2 + radius) return true;
+    }
   }
   return false;
 }
@@ -490,6 +580,53 @@ function nearestPlace(position) {
   return { place: nearest, distance: nearestDistance };
 }
 
+function nearestStation(position) {
+  let nearest = null, nearestDistance = Infinity;
+  for (const station of world.stations || []) {
+    const d = distanceXZ(position, station);
+    if (d < nearestDistance) { nearest = station; nearestDistance = d; }
+  }
+  return { station: nearest, distance: nearestDistance };
+}
+function boardTrain() {
+  if (paused || mode !== 'walk') return;
+  if (!hasTrainRoute && world.mapSource === 'OpenStreetMap') {
+    toast('In diesem Kartenausschnitt wurden keine durchgehenden Eisenbahnschienen gefunden.');
+    return;
+  }
+  const stationCheck = nearestStation(walker.group.position);
+  const trainDistanceToPlayer = distanceXZ(walker.group.position, trainRoot.position);
+  if (!stationCheck.station || stationCheck.distance > 65 || trainDistanceToPlayer > 80) {
+    toast('Geh zum Bahnsteig und warte, bis der Zug dort ist.');
+    return;
+  }
+  mode = 'train';
+  trainOccupied = true;
+  walker.group.visible = false;
+  walkVelocity.set(0, 0, 0);
+  toast('Im Zug. W beschleunigen, S bremsen, E an einem Bahnhof aussteigen.');
+  updateModeUI();
+}
+function summonCar() {
+  if (paused || mode !== 'walk' || insidePlace) return;
+  const current = walker.group.position;
+  const nearest = world.findNearestRoad?.(current.x, current.z);
+  if (!nearest || nearest.distance > 150) {
+    toast('Keine befahrbare Straße in der Nähe.');
+    return;
+  }
+  const index = vehicles.length + 3;
+  const group = makeCar(index);
+  group.userData.vehicleAsset = 'carSedan';
+  group.position.set(nearest.x, nearest.height ?? world.heightAt(nearest.x, nearest.z) + .22, nearest.z);
+  group.rotation.y = nearest.yaw;
+  scene.add(group);
+  const car = { group, speed: 0, yaw: nearest.yaw, occupied: false, index };
+  vehicles.push(car);
+  applyVehicleModel(group);
+  toast('Dein Auto steht an der Straße.');
+}
+
 function boardAircraft() {
   if (paused || mode !== 'walk' || !aircraftRoot.visible) return;
   const ground = world.heightAt(aircraftRoot.position.x, aircraftRoot.position.z);
@@ -509,6 +646,23 @@ function boardAircraft() {
 }
 function interact() {
   if (paused || interactionCooldown > 0 || mode === 'parachute') return;
+  if (mode === 'train') {
+    const stationCheck = nearestStation(trainRoot.position);
+    if (trainSpeed > 1.4 || !stationCheck.station || stationCheck.distance > 48) {
+      toast('Bremse den Zug und halte an einem Bahnhof, bevor du aussteigst.');
+      return;
+    }
+    mode = 'walk';
+    trainOccupied = false;
+    const exitX = stationCheck.station.x + Math.cos(stationCheck.station.yaw || 0) * 16;
+    const exitZ = stationCheck.station.z - Math.sin(stationCheck.station.yaw || 0) * 16;
+    walker.group.position.set(exitX, world.heightAt(exitX, exitZ) - .06, exitZ);
+    walker.group.visible = false;
+    walkerYaw = stationCheck.station.yaw || 0;
+    updateModeUI();
+    toast('Am Bahnhof ausgestiegen.');
+    return;
+  }
   interactionCooldown = .28;
 
   if (mode === 'flight') {
@@ -594,7 +748,7 @@ function updateModeUI() {
   const help = $('#controlHint');
   const parachuteButton = $('#parachuteButton');
   if (parachuteButton) parachuteButton.textContent = mode === 'flight' ? 'ABSCHPRINGEN' : mode === 'parachute' ? (parachuteOpen ? 'FALLSCHIRM SCHLIESSEN' : 'FALLSCHIRM ÖFFNEN') : 'FALLSCHIRM';
-  if (modeElement) modeElement.textContent = mode === 'crash' ? 'CRASH' : mode === 'flight' ? 'PILOT' : mode === 'drive' ? 'AUTO' : mode === 'parachute' ? 'FALLSCHIRM' : 'ZU FUSS';
+  if (modeElement) modeElement.textContent = mode === 'crash' ? 'CRASH' : mode === 'flight' ? 'PILOT' : mode === 'drive' ? 'AUTO' : mode === 'train' ? 'ZUG' : mode === 'parachute' ? 'FALLSCHIRM' : 'ZU FUSS';
   if (help) {
     help.textContent = mode === 'crash'
       ? 'KOLLISION · R ZURÜCKSETZEN'
@@ -603,11 +757,13 @@ function updateModeUI() {
       : mode === 'parachute'
         ? 'W/S GLEITEN · A/D LENKEN · LANDUNG ABWARTEN'
         : mode === 'drive'
-        ? 'W/S FAHREN · A/D LENKEN · E AUSSTEIGEN · ESC PAUSE'
-        : 'W/S VOR/ZURÜCK · A/D SEITWÄRTS · SPACE SPRINGEN · F FLUGZEUG · E TÜR/AUTO';
+        ? 'W/S FAHREN · A/D LENKEN · E AUSSTEIGEN · V AUTO RUFEN'
+        : mode === 'train'
+          ? 'W BESCHLEUNIGEN · S BREMSEN · E AM BAHNHOF AUSSTEIGEN'
+          : 'W/S VOR/ZURÜCK · A/D SEITWÄRTS · SPACE SPRINGEN · F FLUGZEUG · E TÜR/AUTO · V AUTO RUFEN · T ZUG';
   }
   const planeStatus = $('#planeStatus');
-  if (planeStatus) planeStatus.textContent = mode === 'crash' ? 'BESCHÄDIGT' : mode === 'flight' ? selectedAircraft : mode === 'drive' ? 'AUTO' : mode === 'parachute' ? 'FALLSCHIRM' : 'ERKUNDUNG';
+  if (planeStatus) planeStatus.textContent = mode === 'crash' ? 'BESCHÄDIGT' : mode === 'flight' ? selectedAircraft : mode === 'drive' ? 'AUTO' : mode === 'train' ? 'ZUG' : mode === 'parachute' ? 'FALLSCHIRM' : 'ERKUNDUNG';
 }
 updateModeUI();
 
@@ -620,7 +776,10 @@ function nearestInteractionText() {
   }
   if (mode === 'parachute') return parachuteOpen ? 'SPACE — FALLSCHIRM SCHLIESSEN' : 'SPACE — FALLSCHIRM ÖFFNEN';
   if (mode === 'drive') return Math.abs(currentVehicle.speed) < 1.2 ? 'E — AUTO VERLASSEN' : 'ANHALTEN ZUM AUSSTEIGEN';
+  if (mode === 'train') return trainSpeed < 1.4 ? 'E — AM BAHNHOF AUSSTEIGEN' : 'S — BREMSEN';
   if (insidePlace) return 'E — ' + insidePlace.name.toUpperCase() + ' VERLASSEN';
+  const stationCheck = nearestStation(walker.group.position);
+  if (stationCheck.station && stationCheck.distance < 48 && distanceXZ(walker.group.position, trainRoot.position) < 80) return 'T — ZUG EINSTEIGEN';
   const carCheck = nearestVehicle(walker.group.position);
   if (carCheck.vehicle && carCheck.distance < 7.5) return 'E — AUTO EINSTEIGEN';
   if (distanceXZ(walker.group.position, aircraftRoot.position) < 42) return 'F — FLUGZEUG BESTEIGEN';
@@ -716,13 +875,17 @@ function updateDriving(dt) {
   const dz = -Math.cos(car.yaw) * car.speed * dt;
   const nextX = car.group.position.x + dx;
   const nextZ = car.group.position.z + dz;
-  if (world.waterAt(nextX, nextZ) === null && !collidesWithWorld(nextX, nextZ, 2.2, car)) {
+  const nextRoad = world.findNearestRoad?.(nextX, nextZ);
+  const onRoad = world.mapSource !== 'OpenStreetMap'
+    || (nextRoad && nextRoad.distance <= nextRoad.width * .5 + 2.8);
+  if (onRoad && world.waterAt(nextX, nextZ) === null && !collidesWithWorld(nextX, nextZ, 2.2, car)) {
     car.group.position.x = nextX;
     car.group.position.z = nextZ;
   } else {
     car.speed = 0;
   }
-  car.group.position.y = world.heightAt(car.group.position.x, car.group.position.z) + .03;
+  const roadSurface = world.findNearestRoad?.(car.group.position.x, car.group.position.z);
+  car.group.position.y = roadSurface?.height ?? world.heightAt(car.group.position.x, car.group.position.z) + .22;
   car.group.rotation.y = car.yaw;
 
   const driverEye = car.group.position.clone().add(new THREE.Vector3(0, 1.55, 0));
@@ -939,23 +1102,59 @@ for (let i = 0; i < 4; i++) {
 }
 trainRoot.add(trainFallback);
 scene.add(trainRoot);
-let trainPosition = -2350;
-let trainModelReady = false;
-loader.loadAsync('https://www.innerscene.com/api/library/streamlined-passenger-train-on-track-a-b-units-and-five-cars-413c5331/download')
-  .then((gltf) => {
-    const model = gltf.scene;
-    const bounds = new THREE.Box3().setFromObject(model);
-    const size = bounds.getSize(new THREE.Vector3());
-    model.scale.setScalar(120 / Math.max(size.x, size.z));
-    const fit = new THREE.Box3().setFromObject(model);
-    model.position.y -= fit.min.y;
-    model.rotation.y = Math.PI / 2;
-    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    trainFallback.visible = false;
-    trainRoot.add(model);
-    trainModelReady = true;
-  })
-  .catch(() => console.warn('Externer Zug nicht erreichbar; lokales Ersatzmodell bleibt aktiv.'));
+const hasTrainRoute = world.trainRoute?.length > 1 && (world.stations?.length || 0) > 0;
+const trainRoute = hasTrainRoute
+  ? world.trainRoute
+  : (world.mapSource === 'OpenStreetMap'
+    ? [{ x: world.runway.x, z: world.runway.z }, { x: world.runway.x, z: world.runway.z + 1 }]
+    : Array.from({ length: 60 }, (_, i) => ({ x: 1650, z: -2200 + i * 84 })));
+if (!hasTrainRoute && world.mapSource === 'OpenStreetMap') trainRoot.visible = false;
+const trainSegmentLengths = [];
+let trainRouteLength = 0;
+for (let i = 1; i < trainRoute.length; i++) {
+  const length = Math.hypot(trainRoute[i].x - trainRoute[i - 1].x, trainRoute[i].z - trainRoute[i - 1].z);
+  trainSegmentLengths.push(length);
+  trainRouteLength += length;
+}
+let trainDistance = 0;
+let trainDirection = 1;
+let trainSpeed = 12;
+let trainOccupied = false;
+function findNearestTrainDistance(point) {
+  let nearest = { distance: Infinity, along: 0 };
+  let traversed = 0;
+  for (let i = 1; i < trainRoute.length; i++) {
+    const a = trainRoute[i - 1], b = trainRoute[i];
+    const near = distanceToRouteSegment(point.x, point.z, a, b);
+    if (near.distance < nearest.distance) nearest = { distance: near.distance, along: traversed + near.t * trainSegmentLengths[i - 1] };
+    traversed += trainSegmentLengths[i - 1];
+  }
+  return nearest;
+}
+function distanceToRouteSegment(x, z, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z, len2 = dx * dx + dz * dz;
+  const t = len2 > .001 ? THREE.MathUtils.clamp(((x - a.x) * dx + (z - a.z) * dz) / len2, 0, 1) : 0;
+  const px = a.x + dx * t, pz = a.z + dz * t;
+  return { distance: Math.hypot(x - px, z - pz), t, x: px, z: pz };
+}
+const initialStation = hasTrainRoute ? (world.stations || []).slice().sort((a, b) => findNearestTrainDistance(a).distance - findNearestTrainDistance(b).distance)[0] : null;
+if (initialStation) trainDistance = findNearestTrainDistance(initialStation).along;
+function sampleTrainRoute(distance, direction = 1) {
+  let remaining = THREE.MathUtils.clamp(distance, 0, trainRouteLength), segment = 0;
+  while (segment < trainSegmentLengths.length - 1 && remaining > trainSegmentLengths[segment]) {
+    remaining -= trainSegmentLengths[segment++];
+  }
+  const a = trainRoute[segment], b = trainRoute[Math.min(trainRoute.length - 1, segment + 1)];
+  const length = Math.max(.001, trainSegmentLengths[segment] || 1);
+  const t = THREE.MathUtils.clamp(remaining / length, 0, 1);
+  const dx = (b.x - a.x) / length * direction, dz = (b.z - a.z) / length * direction;
+  return {
+    x: a.x + (b.x - a.x) * t,
+    z: a.z + (b.z - a.z) * t,
+    yaw: Math.atan2(-dx, -dz),
+    dx, dz
+  };
+}
 
 const cloudGroups = [];
 const cloudMaterial = new THREE.MeshStandardMaterial({ color: 0xf6f8f8, roughness: 1, transparent: true, opacity: .9 });
@@ -969,8 +1168,8 @@ for (let i = 0; i < 38; i++) {
     puff.scale.set(scale * (.65 + (p % 3) * .12), scale * .34, scale * .46);
     cloud.add(puff);
   }
-  const x = -3400 + (i * 839 % 6800);
-  const z = -3400 + (i * 1487 % 6800);
+  const x = world.bounds.minX + (i * 839 % Math.max(1, world.bounds.maxX - world.bounds.minX));
+  const z = world.bounds.minZ + (i * 1487 % Math.max(1, world.bounds.maxZ - world.bounds.minZ));
   cloud.position.set(x, world.heightAt(x, z) + 540 + (i % 5) * 95, z);
   scene.add(cloud);
   cloudGroups.push({ group: cloud, drift: 1.2 + (i % 4) * .25 });
@@ -978,14 +1177,40 @@ for (let i = 0; i < 38; i++) {
 function updateClouds(dt) {
   for (const cloud of cloudGroups) {
     cloud.group.position.x += cloud.drift * dt;
-    if (cloud.group.position.x > 3700) cloud.group.position.x = -3700;
+    if (cloud.group.position.x > world.bounds.maxX + 500) cloud.group.position.x = world.bounds.minX - 500;
   }
 }
 function updateTrain(dt) {
-  trainPosition += 27 * dt;
-  if (trainPosition > 2780) trainPosition = -2350;
-  trainRoot.position.set(1650, world.heightAt(1650, trainPosition) + (trainModelReady ? .66 : .49), trainPosition);
-  trainRoot.rotation.set(0, Math.PI, 0);
+  if (!hasTrainRoute && world.mapSource === 'OpenStreetMap') return;
+  if (mode === 'train') {
+    const throttle = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+    if (throttle > 0) trainSpeed = Math.min(48, trainSpeed + 5.5 * dt);
+    else if (throttle < 0) trainSpeed = Math.max(0, trainSpeed - 11 * dt);
+    else trainSpeed = THREE.MathUtils.damp(trainSpeed, 0, .35, dt);
+  } else {
+    trainSpeed = THREE.MathUtils.damp(trainSpeed, 12, .5, dt);
+  }
+  trainDistance += trainDirection * trainSpeed * dt;
+  if (trainDistance >= trainRouteLength) {
+    trainDistance = trainRouteLength;
+    trainDirection = -1;
+    trainSpeed = Math.min(trainSpeed, 8);
+  } else if (trainDistance <= 0) {
+    trainDistance = 0;
+    trainDirection = 1;
+    trainSpeed = Math.min(trainSpeed, 8);
+  }
+  const p = sampleTrainRoute(trainDistance, trainDirection);
+  trainRoot.position.set(p.x, world.heightAt(p.x, p.z) + .42, p.z);
+  trainRoot.rotation.set(0, p.yaw, 0);
+  if (mode === 'train') {
+    const direction = new THREE.Vector3(p.dx, 0, p.dz).normalize();
+    const eye = trainRoot.position.clone().add(new THREE.Vector3(0, 5.4, 0)).addScaledVector(direction, -17);
+    camera.position.lerp(eye, 1 - Math.exp(-7 * dt));
+    camera.lookAt(trainRoot.position.clone().addScaledVector(direction, 13).add(new THREE.Vector3(0, 2.3, 0)));
+    $('#speed').textContent = Math.round(trainSpeed * 3.6);
+    $('#alt').textContent = Math.round(trainRoot.position.y * 3);
+  }
 }
 
 function updateWorld(dt) {
@@ -1020,8 +1245,13 @@ function animate() {
 function resetGame() {
   paused = false;
   mode = 'flight';
+  if (insidePlace?.hideExterior) {
+    insidePlace.group.visible = false;
+    insidePlace.exterior.visible = true;
+  }
   insidePlace = null;
   currentVehicle = null;
+  trainOccupied = false;
   for (const vehicle of vehicles) {
     vehicle.occupied = false;
     vehicle.speed = 0;
@@ -1035,13 +1265,15 @@ function resetGame() {
   jumpGrounded = true;
   aircraftRoot.visible = true;
   speed = 58;
-  heading = pitch = roll = 0;
+  heading = runway.yaw;
+  pitch = roll = 0;
   verticalSpeed = 1.25;
   groundContactMessage = false;
   mousePitch = mouseRoll = 0;
-  aircraftRoot.position.set(384, world.heightAt(384, 620) + .45, 620);
-  aircraftRoot.rotation.set(0, 0, 0);
-  camera.position.set(384, world.heightAt(384, 620) + 25, 690);
+  const spawn = getFlightSpawn();
+  aircraftRoot.position.set(spawn.x, spawn.y, spawn.z);
+  aircraftRoot.rotation.set(0, runway.yaw, 0);
+  camera.position.set(spawn.x, spawn.y + 22, spawn.z + 75);
   camera.rotation.set(0, 0, 0);
   $('#menu').classList.add('hidden');
   $('#crashOverlay')?.classList.add('hidden');
@@ -1061,6 +1293,8 @@ addEventListener('keydown', (event) => {
   }
   if (event.code === 'KeyE' && !event.repeat) interact();
   if (event.code === 'KeyF' && !event.repeat) boardAircraft();
+  if (event.code === 'KeyV' && !event.repeat) summonCar();
+  if (event.code === 'KeyT' && !event.repeat) boardTrain();
   if (event.code === 'Space' && !event.repeat) {
     if (mode === 'walk') {
       if (jumpGrounded && !insidePlace && world.waterAt(walker.group.position.x, walker.group.position.z) === null) {
@@ -1087,6 +1321,8 @@ $('#jumpButton')?.addEventListener('click', () => {
   }
 });
 $('#boardButton')?.addEventListener('click', boardAircraft);
+$('#callCarButton')?.addEventListener('click', summonCar);
+$('#trainButton')?.addEventListener('click', boardTrain);
 $('#crashReset')?.addEventListener('click', resetGame);
 $('#start').addEventListener('click', () => {
   resetGame();
@@ -1107,12 +1343,14 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-if (status) status.textContent = 'FESTE KARTE GELADEN · 3D-MODELLE WERDEN GELADEN';
+if (status) status.textContent = 'ECHTE KARTE GELADEN · LOKALE 3D-MODELLE WERDEN GELADEN';
 window.SKYBOUND_READY = true;
 animate();
 loadAircraft();
 installWorldModels(THREE, loader, world, (text) => {
   if (status) status.textContent = text;
+}, scene).then(() => {
+  for (const vehicle of [...vehicles, ...trafficVehicles]) applyVehicleModel(vehicle.group);
 }).catch((error) => {
   console.warn('Weltmodelle konnten nicht vollständig geladen werden:', error);
   if (status) status.textContent = 'WELT GELADEN · EINIGE 3D-MODELLE NUTZEN ERSATZMODELLE';
