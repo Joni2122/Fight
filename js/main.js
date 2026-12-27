@@ -2,8 +2,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/loaders/GLTFLoader.js';
 import { createWalker } from './character.js';
 import { createBuildingInterior } from './places.js';
-import { createOSMWorld } from './osm-world.js?v=camera-fix-5';
-import { installWorldModels } from './world-assets.js?v=osm-region-real-world-3';
+import { createOSMWorld } from './osm-world.js?v=perf-stability-6';
+import { installWorldModels } from './world-assets.js?v=perf-stability-6';
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $('#gameCanvas');
@@ -18,11 +18,21 @@ scene.background = new THREE.Color(0x9fc8df);
 scene.fog = new THREE.Fog(0x9fc8df, 6500, 18500);
 
 const camera = new THREE.PerspectiveCamera(67, innerWidth / innerHeight, .1, 30000);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const isLowPowerDevice = matchMedia('(max-width: 900px), (pointer: coarse)').matches
+  || (navigator.deviceMemory && navigator.deviceMemory <= 6);
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: !isLowPowerDevice,
+  powerPreference: 'high-performance',
+  stencil: false,
+  depth: true
+});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isLowPowerDevice ? 0.85 : 1.15));
+renderer.setSize(innerWidth, innerHeight, false);
+// Shadow maps over the entire 15 km region caused a major GPU bottleneck.
+// Keep direct lighting, but disable the expensive shadow-map pass.
+renderer.shadowMap.enabled = false;
+renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -30,7 +40,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 scene.add(new THREE.HemisphereLight(0xe4f2ff, 0x586348, 1.8));
 const sun = new THREE.DirectionalLight(0xffedce, 2.2);
 sun.position.set(-900, 1450, 650);
-sun.castShadow = true;
+sun.castShadow = false;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -8200;
 sun.shadow.camera.right = 8200;
