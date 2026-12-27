@@ -732,7 +732,7 @@ export async function createOSMWorld(THREE, scene, statusNode = null) {
 
     const bounds = { ...LIMITS };
     const terrainPositions = [], terrainColors = [], terrainIndices = [], terrainUvs = [];
-    const columns = 360, rows = 288;
+    const columns = 220, rows = 176;
     const satelliteZoom = 13;
     const satelliteNorthWest = tilePoint(REGION.north, REGION.west, satelliteZoom);
     const satelliteSouthEast = tilePoint(REGION.south, REGION.east, satelliteZoom);
@@ -814,7 +814,7 @@ export async function createOSMWorld(THREE, scene, statusNode = null) {
       }
       const satelliteTexture = new THREE.CanvasTexture(satelliteCanvas);
       satelliteTexture.colorSpace = THREE.SRGBColorSpace;
-      satelliteTexture.anisotropy = Math.min(8, rendererMaxAnisotropy(THREE));
+      satelliteTexture.anisotropy = Math.min(2, rendererMaxAnisotropy(THREE));
       satelliteTexture.generateMipmaps = true;
       satelliteTexture.minFilter = THREE.LinearMipmapLinearFilter;
       satelliteTexture.magFilter = THREE.LinearFilter;
