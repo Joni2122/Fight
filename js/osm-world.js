@@ -85,7 +85,7 @@ async function loadTerrariumDem() {
 }
 function getOverpassQuery() {
   const box = REGION.south + ',' + REGION.west + ',' + REGION.north + ',' + REGION.east;
-  return '[out:json][timeout:20];(' +
+  return '[out:json][timeout:12];(' +
     'way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|service|living_street|pedestrian|track)$"](' + box + ');' +
     'way["building"](' + box + ');' +
     'relation["building"](' + box + ');' +
@@ -112,7 +112,7 @@ async function loadOSMData() {
   let lastError = null;
   for (const endpoint of endpoints) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 22000);
+    const timeout = setTimeout(() => controller.abort(), 10000);
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -517,14 +517,24 @@ function mergePositionGeometries(THREE, geometries) {
   merged.computeBoundingSphere();
   return merged;
 }
+function rendererMaxAnisotropy(THREE) {
+  // A conservative cap keeps satellite textures affordable on mobile GPUs.
+  return 8;
+}
+
 export async function createOSMWorld(THREE, scene, statusNode = null) {
   const report = (message) => { if (statusNode) statusNode.textContent = message; };
   report('ECHTE KARTE: OpenStreetMap und Geländedaten werden geladen …');
   try {
+    report('KARTENDATEN: OpenStreetMap wird abgefragt …');
     const [elements, demLoader] = await Promise.all([
       loadOSMData(),
-      loadTerrariumDem().catch(() => null)
+      loadTerrariumDem().catch((error) => {
+        console.warn('Höhendaten nicht erreichbar – Ersatzhöhen werden verwendet:', error);
+        return null;
+      })
     ]);
+    report('KARTENDATEN GELADEN · 3D-LANDSCHAFT WIRD AUFGEBAUT …');
     const coords = new Map();
     const ways = [];
     const nodes = [];
@@ -718,8 +728,15 @@ export async function createOSMWorld(THREE, scene, statusNode = null) {
     };
 
     const bounds = { ...LIMITS };
-    const terrainPositions = [], terrainColors = [], terrainIndices = [];
+    const terrainPositions = [], terrainColors = [], terrainIndices = [], terrainUvs = [];
     const columns = 560, rows = 448;
+    const satelliteZoom = 13;
+    const satelliteNorthWest = tilePoint(REGION.north, REGION.west, satelliteZoom);
+    const satelliteSouthEast = tilePoint(REGION.south, REGION.east, satelliteZoom);
+    const satelliteMinTileX = Math.floor(satelliteNorthWest.x);
+    const satelliteMinTileY = Math.floor(satelliteNorthWest.y);
+    const satelliteColumns = Math.floor(satelliteSouthEast.x) - satelliteMinTileX + 1;
+    const satelliteRows = Math.floor(satelliteSouthEast.y) - satelliteMinTileY + 1;
     const grassColor = new THREE.Color(0x697b50);
     const hillColor = new THREE.Color(0x56684c);
     const rockColor = new THREE.Color(0x7b7d73);
@@ -730,6 +747,13 @@ export async function createOSMWorld(THREE, scene, statusNode = null) {
         const x = bounds.minX + (bounds.maxX - bounds.minX) * xIndex / columns;
         const h = heightAt(x, z);
         terrainPositions.push(x, h, z);
+        const geoLat = REGION.centerLat - z / METERS_PER_LAT;
+        const geoLon = REGION.centerLon + x / METERS_PER_LON;
+        const satellitePoint = tilePoint(geoLat, geoLon, satelliteZoom);
+        terrainUvs.push(
+          (satellitePoint.x - satelliteMinTileX) / satelliteColumns,
+          1 - (satellitePoint.y - satelliteMinTileY) / satelliteRows
+        );
         let shade = grassColor.clone();
         if (h > 420) shade.lerp(rockColor, Math.min(.9, (h - 420) / 300));
         if (h > 485) shade.lerp(snowColor, Math.min(1, (h - 485) / 130));
@@ -746,11 +770,57 @@ export async function createOSMWorld(THREE, scene, statusNode = null) {
     const terrainGeometry = new THREE.BufferGeometry();
     terrainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(terrainPositions, 3));
     terrainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(terrainColors, 3));
+    terrainGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(terrainUvs, 2));
     terrainGeometry.setIndex(terrainIndices);
     terrainGeometry.computeVertexNormals();
-    const terrain = new THREE.Mesh(terrainGeometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+    const terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+    const terrain = new THREE.Mesh(terrainGeometry, terrainMaterial);
     terrain.receiveShadow = true;
     scene.add(terrain);
+
+    // Satellite imagery is an optional visual layer: it never blocks the game from starting.
+    report('3D-GELÄNDE FERTIG · SATELLITENBILDER WERDEN GELADEN …');
+    const satelliteCanvas = document.createElement('canvas');
+    satelliteCanvas.width = satelliteColumns * 256;
+    satelliteCanvas.height = satelliteRows * 256;
+    const satelliteContext = satelliteCanvas.getContext('2d');
+    satelliteContext.fillStyle = '#687b55';
+    satelliteContext.fillRect(0, 0, satelliteCanvas.width, satelliteCanvas.height);
+    let satelliteTilesLoaded = 0;
+    const satelliteTiles = [];
+    for (let ty = 0; ty < satelliteRows; ty++) {
+      for (let tx = 0; tx < satelliteColumns; tx++) satelliteTiles.push({ tx, ty });
+    }
+    const satellitePromises = satelliteTiles.map(async ({ tx, ty }) => {
+      const tileX = satelliteMinTileX + tx;
+      const tileY = satelliteMinTileY + ty;
+      const url = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'
+        + satelliteZoom + '/' + tileY + '/' + tileX;
+      try {
+        const image = await loadImage(url);
+        satelliteContext.drawImage(image, tx * 256, ty * 256, 256, 256);
+        satelliteTilesLoaded++;
+      } catch (error) {
+        console.warn('Satellitenkachel nicht geladen:', tileX, tileY, error);
+      }
+    });
+    Promise.all(satellitePromises).then(() => {
+      if (!satelliteTilesLoaded) {
+        report('ECHTE KARTE GELADEN · SATELLITENBILD NICHT ERREICHBAR');
+        return;
+      }
+      const satelliteTexture = new THREE.CanvasTexture(satelliteCanvas);
+      satelliteTexture.colorSpace = THREE.SRGBColorSpace;
+      satelliteTexture.anisotropy = Math.min(8, rendererMaxAnisotropy(THREE));
+      satelliteTexture.generateMipmaps = true;
+      satelliteTexture.minFilter = THREE.LinearMipmapLinearFilter;
+      satelliteTexture.magFilter = THREE.LinearFilter;
+      terrainMaterial.map = satelliteTexture;
+      terrainMaterial.vertexColors = false;
+      terrainMaterial.color.set(0xffffff);
+      terrainMaterial.needsUpdate = true;
+      report('ECHTE KARTE GELADEN · SATELLITENBILD AKTIV · ' + satelliteTilesLoaded + '/' + satelliteTiles.length + ' KACHELN');
+    });
 
     const mat = {
       asphalt: new THREE.MeshStandardMaterial({ color: 0x3c4144, roughness: .97 }),
