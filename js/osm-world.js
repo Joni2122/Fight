@@ -527,8 +527,11 @@ export async function createOSMWorld(THREE, scene, statusNode = null) {
   report('ECHTE KARTE: OpenStreetMap und Geländedaten werden geladen …');
   try {
     report('KARTENDATEN: OpenStreetMap wird abgefragt …');
+    const osmTimeout = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('OpenStreetMap hat innerhalb von 15 Sekunden nicht geantwortet.')), 15000);
+    });
     const [elements, demLoader] = await Promise.all([
-      loadOSMData(),
+      Promise.race([loadOSMData(), osmTimeout]),
       loadTerrariumDem().catch((error) => {
         console.warn('Höhendaten nicht erreichbar – Ersatzhöhen werden verwendet:', error);
         return null;
@@ -729,7 +732,7 @@ export async function createOSMWorld(THREE, scene, statusNode = null) {
 
     const bounds = { ...LIMITS };
     const terrainPositions = [], terrainColors = [], terrainIndices = [], terrainUvs = [];
-    const columns = 560, rows = 448;
+    const columns = 360, rows = 288;
     const satelliteZoom = 13;
     const satelliteNorthWest = tilePoint(REGION.north, REGION.west, satelliteZoom);
     const satelliteSouthEast = tilePoint(REGION.south, REGION.east, satelliteZoom);
