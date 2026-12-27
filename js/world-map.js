@@ -41,32 +41,81 @@ export function createHandcraftedWorld(THREE, scene) {
   function riverCenterX(z) {
     return 2500 + Math.sin(z * .00082) * 270 + Math.sin(z * .0021) * 55;
   }
+  // Deterministic, layered terrain noise. Large wavelengths shape mountain
+  // masses; ridged octaves create long crests; warped coordinates break up
+  // the regularity that makes simple sine-wave mountains look artificial.
+  function valueNoise(x, z, salt = 0) {
+    const ix = Math.floor(x), iz = Math.floor(z);
+    const fx = x - ix, fz = z - iz;
+    const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+    const a = hash(ix, iz, salt), b = hash(ix + 1, iz, salt);
+    const c = hash(ix, iz + 1, salt), d = hash(ix + 1, iz + 1, salt);
+    const top = a + (b - a) * ux;
+    const bottom = c + (d - c) * ux;
+    return (top + (bottom - top) * uz) * 2 - 1;
+  }
+  function fbm(x, z, octaves = 5, salt = 0) {
+    let sum = 0, amplitude = .54, frequency = 1, weight = 0;
+    for (let i = 0; i < octaves; i++) {
+      sum += valueNoise(x * frequency, z * frequency, salt + i * 17) * amplitude;
+      weight += amplitude;
+      amplitude *= .49;
+      frequency *= 2.03;
+    }
+    return sum / weight;
+  }
+  function ridged(x, z, octaves = 5, salt = 80) {
+    let sum = 0, amplitude = .62, frequency = 1, weight = 0, ridgeWeight = 1;
+    for (let i = 0; i < octaves; i++) {
+      const n = valueNoise(x * frequency, z * frequency, salt + i * 23);
+      const ridge = 1 - Math.abs(n);
+      const signal = ridge * ridge * ridgeWeight;
+      ridgeWeight = THREE.MathUtils.clamp(signal * 1.8, .18, 1);
+      sum += signal * amplitude;
+      weight += amplitude;
+      amplitude *= .51;
+      frequency *= 2.04;
+    }
+    return sum / weight;
+  }
   function heightAt(x, z) {
-    const base = 12 + Math.sin(x * .0017 + z * .0011) * 7 + Math.sin(z * .0024 - x * .0008) * 4;
-    const ranges = [
-      gaussian(x, z, -2200, -1650, 900, 1180),
-      gaussian(x, z, 2450, -1900, 1020, 1080),
-      gaussian(x, z, 2450, 2280, 980, 1000),
-      gaussian(x, z, -2250, 2350, 980, 970)
+    const warpX = fbm(x * .00048 + 13, z * .00048 - 7, 3, 11) * 430;
+    const warpZ = fbm(x * .00048 - 29, z * .00048 + 21, 3, 29) * 430;
+    const wx = x + warpX, wz = z + warpZ;
+
+    // Four broken, overlapping mountain belts surround a broad inhabited basin.
+    const belts = [
+      gaussian(wx, wz, -2670, -100, 1050, 3900),
+      gaussian(wx, wz, 2670, -180, 1030, 3900),
+      gaussian(wx, wz, 0, -2670, 3700, 930),
+      gaussian(wx, wz, 0, 2670, 3600, 980)
     ];
-    const mountainMask = Math.max(...ranges);
-    const ridgeA = Math.pow(1 - Math.abs(Math.sin((x + z * .62) * .0035)), 1.7);
-    const ridgeB = Math.pow(1 - Math.abs(Math.sin((z - x * .37) * .0052)), 1.45);
-    const rockNoise = Math.sin(x * .012 + z * .007) * Math.sin(z * .016 - x * .009) * 24;
-    const relief = 75 + ridgeA * 205 + ridgeB * 105 + rockNoise;
-    const peaks =
-      330 * gaussian(x, z, -2050, -1880, 255, 310)
-      + 430 * gaussian(x, z, 2650, -1960, 245, 300)
-      + 365 * gaussian(x, z, 2860, 2210, 260, 310)
-      + 315 * gaussian(x, z, -2450, 2440, 280, 320)
-      + 270 * gaussian(x, z, 2050, 2600, 220, 260)
-      + 245 * gaussian(x, z, -1850, 2550, 230, 290);
-    let terrain = base + mountainMask * relief + peaks;
-    const townFlat = Math.max(gaussian(x, z, 1000, 430, 1250, 1150), gaussian(x, z, 384, 384, 620, 620));
-    terrain = terrain * (1 - townFlat * .96) + 10 * townFlat;
+    const belt = Math.min(1.18, belts.reduce((sum, value) => sum + value * .48, 0));
+    const broadShape = fbm(wx * .00072, wz * .00072, 5, 41);
+    const foothills = fbm(wx * .00165, wz * .00165, 5, 67);
+    const ridges = ridged(wx * .00105, wz * .00105, 6, 91);
+    const fineRock = fbm(wx * .0062, wz * .0062, 4, 121);
+    const mountainMass = 105 + broadShape * 95 + foothills * 46;
+    const crestRelief = 390 * ridges + 105 * Math.max(0, foothills);
+    const cliffDetail = fineRock * 22;
+    let terrain = 24 + belt * (mountainMass + crestRelief + cliffDetail);
+
+    // Low, gently rolling foothills fade into a wide central valley.
+    terrain += Math.max(0, 1 - belt) * (22 + broadShape * 17 + foothills * 13);
+    const townFlat = Math.max(
+      gaussian(x, z, 1050, 470, 1390, 1190),
+      gaussian(x, z, 384, 384, 670, 690)
+    );
+    terrain = terrain * (1 - townFlat * .985) + (9 + broadShape * 2.5) * townFlat;
+
+    // A natural airport plateau, smoothly blended into the surrounding valley.
     const airportX = Math.abs(x - 384), airportZ = Math.abs(z - 384);
-    const airportMask = 1 - Math.max(smoothstep(360, 480, airportX), smoothstep(620, 780, airportZ));
-    terrain = terrain * (1 - airportMask) + 12 * airportMask;
+    const airportMask = 1 - Math.max(smoothstep(360, 500, airportX), smoothstep(620, 800, airportZ));
+    terrain = terrain * (1 - airportMask) + 11 * airportMask;
+
+    // Fine drainage cuts make the slopes less like smooth computer-generated blobs.
+    const drainage = Math.max(0, -fbm(wx * .0019 + 4, wz * .0019 - 8, 3, 151));
+    terrain -= drainage * belt * 15;
     const riverCut = Math.exp(-Math.pow((x - riverCenterX(z)) / 78, 2)) * 27;
     return Math.max(2, terrain - riverCut);
   }
@@ -89,60 +138,70 @@ export function createHandcraftedWorld(THREE, scene) {
     solids.push({ minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2, bottom, top, kind });
   }
 
-  // One continuous height mesh covers the whole playable region; walking never outruns terrain streaming.
-  const divisions = 320;
-  const positions = [], colors = [], indices = [], uvs = [];
+  // A single, crack-free heightfield keeps collision sampling and visuals in sync.
+  // Alternating diagonals avoid a visible one-direction triangle grain.
+  const divisions = 360;
+  const positions = [], colors = [], indices = [];
   const width = bounds.maxX - bounds.minX, depth = bounds.maxZ - bounds.minZ;
+  const heights = new Float32Array((divisions + 1) * (divisions + 1));
+  const color = new THREE.Color();
+  const lowGrass = new THREE.Color(0x718b55);
+  const meadow = new THREE.Color(0x82915d);
+  const forest = new THREE.Color(0x526d49);
+  const rock = new THREE.Color(0x817d72);
+  const paleRock = new THREE.Color(0xa6a397);
+  const snow = new THREE.Color(0xe3e7e5);
   for (let iz = 0; iz <= divisions; iz++) {
     for (let ix = 0; ix <= divisions; ix++) {
       const x = bounds.minX + width * ix / divisions;
       const z = bounds.minZ + depth * iz / divisions;
       const h = heightAt(x, z);
+      const index = iz * (divisions + 1) + ix;
+      heights[index] = h;
       positions.push(x, h, z);
-      uvs.push(ix / divisions * 24, iz / divisions * 24);
-      const n = hash(Math.floor(x / 45), Math.floor(z / 45));
-      let color;
-      if (h > 700) color = new THREE.Color(0xe6edf0);
-      else if (h > 560) color = new THREE.Color(0xcfd9dc);
-      else if (h > 440) color = new THREE.Color(0x8c9694);
-      else if (h > 220) color = new THREE.Color(0x687768);
-      else if (h < 8) color = new THREE.Color(0x718252);
-      else color = new THREE.Color(n > .52 ? 0x718e55 : 0x66834d);
+    }
+  }
+  const cellSize = width / divisions;
+  for (let iz = 0; iz <= divisions; iz++) {
+    for (let ix = 0; ix <= divisions; ix++) {
+      const index = iz * (divisions + 1) + ix;
+      const left = heights[iz * (divisions + 1) + Math.max(0, ix - 1)];
+      const right = heights[iz * (divisions + 1) + Math.min(divisions, ix + 1)];
+      const up = heights[Math.max(0, iz - 1) * (divisions + 1) + ix];
+      const down = heights[Math.min(divisions, iz + 1) * (divisions + 1) + ix];
+      const slope = Math.atan(Math.hypot((right - left) / (ix === 0 || ix === divisions ? cellSize : cellSize * 2),
+        (down - up) / (iz === 0 || iz === divisions ? cellSize : cellSize * 2)));
+      const h = heights[index];
+      if (h > 850) color.copy(snow);
+      else if (h > 650) color.copy(paleRock).lerp(snow, THREE.MathUtils.clamp((h - 650) / 200, 0, .7));
+      else if (h > 440 || slope > .62) color.copy(rock).lerp(paleRock, THREE.MathUtils.clamp((h - 440) / 300, 0, .45));
+      else if (h > 260) color.copy(forest).lerp(rock, THREE.MathUtils.clamp((slope - .34) * 1.5, 0, .8));
+      else if (h < 35) color.copy(lowGrass).lerp(meadow, .22);
+      else color.copy(lowGrass).lerp(meadow, .25 + Math.sin(ix * .12 + iz * .07) * .06);
+      const grain = .975 + hash(ix, iz, 901) * .05;
+      color.multiplyScalar(grain);
       colors.push(color.r, color.g, color.b);
     }
   }
   for (let iz = 0; iz < divisions; iz++) {
     for (let ix = 0; ix < divisions; ix++) {
-      const a = iz * (divisions + 1) + ix, b = a + 1;
-      const c = a + divisions + 1, d = c + 1;
-      indices.push(a, c, b, b, c, d);
+      const a = iz * (divisions + 1) + ix;
+      const b = a + 1, c = a + divisions + 1, d = c + 1;
+      if ((ix + iz) & 1) indices.push(a, c, d, a, d, b);
+      else indices.push(a, c, b, b, c, d);
     }
   }
   const terrainGeometry = new THREE.BufferGeometry();
   terrainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   terrainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  terrainGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   terrainGeometry.setIndex(indices);
-  const groundCanvas = document.createElement('canvas');
-  groundCanvas.width = groundCanvas.height = 512;
-  const groundContext = groundCanvas.getContext('2d');
-  groundContext.fillStyle = '#e2e8d2';
-  groundContext.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 14500; i++) {
-    const x = Math.random() * 512, y = Math.random() * 512;
-    const shade = Math.random() > .5 ? 'rgba(77,111,55,.20)' : 'rgba(181,166,112,.16)';
-    groundContext.fillStyle = shade;
-    groundContext.beginPath();
-    groundContext.ellipse(x, y, 1 + Math.random() * 3.5, .6 + Math.random() * 2, Math.random() * Math.PI, 0, Math.PI * 2);
-    groundContext.fill();
-  }
-  const groundTexture = new THREE.CanvasTexture(groundCanvas);
-  groundTexture.colorSpace = THREE.SRGBColorSpace;
-  groundTexture.wrapS = groundTexture.wrapT = THREE.RepeatWrapping;
-  groundTexture.anisotropy = 8;
   terrainGeometry.computeVertexNormals();
-  const terrain = new THREE.Mesh(terrainGeometry, new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTexture, roughness: 1 }));
+  const terrainMaterial = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: .96, metalness: 0, flatShading: false
+  });
+  const terrain = new THREE.Mesh(terrainGeometry, terrainMaterial);
   terrain.receiveShadow = true;
+  terrain.frustumCulled = true;
   scene.add(terrain);
 
   // The river is a continuous ribbon with a visible bank, rather than a copied forest or landscape asset.
