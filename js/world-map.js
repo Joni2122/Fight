@@ -234,7 +234,7 @@ export function createHandcraftedWorld(THREE, scene) {
     riverGeometry.computeVertexNormals();
   }
   // Main airport: runway, taxiway, apron, terminal and hangars.
-  const runway = { x: 384, z: 384, y: heightAt(384, 384), halfWidth: 34, halfLength: 325 };
+  const runway = { x: 384, z: 384, y: heightAt(384, 384), yaw: 0, halfWidth: 34, halfLength: 325 };
   const airport = new THREE.Group();
   addBlock(airport, materials.concrete, 72, .35, 690, runway.x, runway.y - .03, runway.z);
   addBlock(airport, materials.road, 54, .28, 650, runway.x, runway.y + .14, runway.z);
