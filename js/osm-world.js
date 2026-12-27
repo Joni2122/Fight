@@ -1102,26 +1102,6 @@ export async function createOSMWorld(THREE, scene, statusNode = null) {
       scene.add(mesh);
     }
 
-    // Taxiways and apron polygons are taken from the same real airport data as the runway.
-    const taxiwayMaterial = new THREE.MeshStandardMaterial({ color: 0x686f70, roughness: .96, side: THREE.DoubleSide });
-    const taxiwayGeometries = [];
-    const taxiways = ways.filter(way => way.tags.aeroway === 'taxiway' && pathLength(way.points) > 25);
-    for (const taxiway of taxiways) {
-      const widthTag = Number.parseFloat(String(taxiway.tags.width || '').replace(',', '.'));
-      const width = Number.isFinite(widthTag) ? Math.min(42, Math.max(5, widthTag)) : 13;
-      const ribbon = createRibbon(THREE, scene, resampleLine(taxiway.points, 14), width, taxiwayMaterial, heightAt, .19);
-      if (ribbon) taxiwayGeometries.push(ribbon.geometry);
-    }
-    const taxiwayMeshGeometry = mergePositionGeometries(THREE, taxiwayGeometries);
-    if (taxiwayMeshGeometry) {
-      const taxiwayMesh = new THREE.Mesh(taxiwayMeshGeometry, taxiwayMaterial);
-      taxiwayMesh.receiveShadow = true;
-      scene.add(taxiwayMesh);
-    }
-    for (const apron of ways.filter(way => way.tags.aeroway === 'apron' && way.points.length >= 4).slice(0, 20)) {
-      addPolygon(THREE, scene, apron.points, 0x777e7f, heightAt, .15, .95);
-    }
-
     const railRoutes = [];
     const railMaterial = mat.rail, ballastMaterial = mat.ballast;
     const sleeperGeometry = new THREE.BoxGeometry(3.3, .18, .8);
