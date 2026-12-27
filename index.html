@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#07111e">
   <title>SKYBOUND — Flight & Exploration</title>
-  <link rel="stylesheet" href="./styles/main.css?v=osm-neckar-region-3">
+  <link rel="stylesheet" href="./styles/main.css?v=map-recovery-4">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js"}}</script>
 </head>
 <body>
@@ -42,6 +42,6 @@
     window.addEventListener('error', event => { const node = document.getElementById('worldStatus'); if (node) node.textContent = 'SPIELFEHLER: ' + event.message; });
     window.addEventListener('unhandledrejection', event => { const node = document.getElementById('worldStatus'); if (node) node.textContent = 'LADEFEHLER: ' + String(event.reason); });
   </script>
-  <script type="module" src="./js/main.js?v=osm-neckar-region-3"></script>
+  <script type="module" src="./js/main.js?v=map-recovery-4"></script>
 </body>
 </html>
