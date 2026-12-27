@@ -453,7 +453,11 @@ function getFlightSpawn() {
 const initialFlightSpawn = getFlightSpawn();
 aircraftRoot.position.set(initialFlightSpawn.x, initialFlightSpawn.y, initialFlightSpawn.z);
 heading = runway.yaw;
-camera.position.set(initialFlightSpawn.x, initialFlightSpawn.y + 22, initialFlightSpawn.z + 75);
+camera.position.set(
+  initialFlightSpawn.x + Math.sin(runway.yaw) * 105,
+  initialFlightSpawn.y + 38,
+  initialFlightSpawn.z + Math.cos(runway.yaw) * 105
+);
 camera.lookAt(aircraftRoot.position);
 
 function distanceXZ(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
@@ -1273,8 +1277,15 @@ function resetGame() {
   const spawn = getFlightSpawn();
   aircraftRoot.position.set(spawn.x, spawn.y, spawn.z);
   aircraftRoot.rotation.set(0, runway.yaw, 0);
-  camera.position.set(spawn.x, spawn.y + 22, spawn.z + 75);
-  camera.rotation.set(0, 0, 0);
+  // Keep the camera aimed at the aircraft after reset. A zero rotation points
+  // straight at the horizon, which made the entire world disappear into blue sky.
+  camera.position.set(
+    spawn.x + Math.sin(runway.yaw) * 105,
+    spawn.y + 38,
+    spawn.z + Math.cos(runway.yaw) * 105
+  );
+  camera.lookAt(aircraftRoot.position);
+  camera.updateProjectionMatrix();
   $('#menu').classList.add('hidden');
   $('#crashOverlay')?.classList.add('hidden');
   togglePause(false);
