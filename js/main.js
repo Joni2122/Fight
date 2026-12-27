@@ -2,7 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/loaders/GLTFLoader.js';
 import { createWalker } from './character.js';
 import { createBuildingInterior } from './places.js';
-import { createHandcraftedWorld } from './world-map.js?v=mountain-world-1';
+import { createHandcraftedWorld } from './world-map.js?v=mountain-world-2';
 import { installWorldModels } from './world-assets.js?v=perf-stability-6';
 
 const $ = (selector) => document.querySelector(selector);
