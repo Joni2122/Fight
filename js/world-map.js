@@ -4,6 +4,9 @@ export function createHandcraftedWorld(THREE, scene) {
   const treeColliders = [];
   const buildingSlots = [];
   const treeSlots = [];
+  const enterableBuildings = [];
+  const roadSegments = [];
+  const trafficRoutes = [];
   const materials = {
     grass: new THREE.MeshStandardMaterial({ color: 0x63814d, roughness: 1 }),
     road: new THREE.MeshStandardMaterial({ color: 0x30363a, roughness: .96 }),
@@ -31,10 +34,15 @@ export function createHandcraftedWorld(THREE, scene) {
     const dx = (x - cx) / rx, dz = (z - cz) / rz;
     return Math.exp(-(dx * dx + dz * dz) * 1.15);
   }
+  function smoothstep(a, b, x) {
+    const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+  function riverCenterX(z) {
+    return 2500 + Math.sin(z * .00082) * 270 + Math.sin(z * .0021) * 55;
+  }
   function heightAt(x, z) {
-    const base = 12
-      + Math.sin(x * .0017 + z * .0011) * 7
-      + Math.sin(z * .0024 - x * .0008) * 4;
+    const base = 12 + Math.sin(x * .0017 + z * .0011) * 7 + Math.sin(z * .0024 - x * .0008) * 4;
     const ranges = [
       gaussian(x, z, -2200, -1650, 900, 1180),
       gaussian(x, z, 2450, -1900, 1020, 1080),
@@ -45,7 +53,7 @@ export function createHandcraftedWorld(THREE, scene) {
     const ridgeA = Math.pow(1 - Math.abs(Math.sin((x + z * .62) * .0035)), 1.7);
     const ridgeB = Math.pow(1 - Math.abs(Math.sin((z - x * .37) * .0052)), 1.45);
     const rockNoise = Math.sin(x * .012 + z * .007) * Math.sin(z * .016 - x * .009) * 24;
-    const ridgedRelief = 75 + ridgeA * 205 + ridgeB * 105 + rockNoise;
+    const relief = 75 + ridgeA * 205 + ridgeB * 105 + rockNoise;
     const peaks =
       330 * gaussian(x, z, -2050, -1880, 255, 310)
       + 430 * gaussian(x, z, 2650, -1960, 245, 300)
@@ -53,19 +61,20 @@ export function createHandcraftedWorld(THREE, scene) {
       + 315 * gaussian(x, z, -2450, 2440, 280, 320)
       + 270 * gaussian(x, z, 2050, 2600, 220, 260)
       + 245 * gaussian(x, z, -1850, 2550, 230, 290);
-    const natural = base + mountainMask * ridgedRelief + peaks;
-    const townFlat = Math.max(
-      gaussian(x, z, 1000, 430, 1250, 1150),
-      gaussian(x, z, 384, 384, 620, 620)
-    );
-    const riverX = 2500 + Math.sin(z * .00082) * 270 + Math.sin(z * .0021) * 55;
-    const riverCut = Math.exp(-Math.pow((x - riverX) / 115, 2)) * 18;
-    return Math.max(2, natural * (1 - townFlat * .96) + 10 * townFlat - riverCut);
+    let terrain = base + mountainMask * relief + peaks;
+    const townFlat = Math.max(gaussian(x, z, 1000, 430, 1250, 1150), gaussian(x, z, 384, 384, 620, 620));
+    terrain = terrain * (1 - townFlat * .96) + 10 * townFlat;
+    const airportX = Math.abs(x - 384), airportZ = Math.abs(z - 384);
+    const airportMask = 1 - Math.max(smoothstep(360, 480, airportX), smoothstep(620, 780, airportZ));
+    terrain = terrain * (1 - airportMask) + 12 * airportMask;
+    const riverCut = Math.exp(-Math.pow((x - riverCenterX(z)) / 78, 2)) * 27;
+    return Math.max(2, terrain - riverCut);
   }
   function waterAt(x, z) {
-    const centerX = 2500 + Math.sin(z * .00082) * 270 + Math.sin(z * .0021) * 55;
-    return Math.abs(x - centerX) <= 44 ? Math.max(2, heightAt(centerX, z) + .5) : null;
+    const center = riverCenterX(z);
+    return Math.abs(x - center) <= 48 ? heightAt(center, z) + 4.8 : null;
   }
+
   function addBlock(parent, material, width, height, depth, x, y, z, rotation = 0) {
     const mesh = new THREE.Mesh(boxGeometry, material);
     mesh.position.set(x, y, z);
@@ -81,7 +90,7 @@ export function createHandcraftedWorld(THREE, scene) {
   }
 
   // One continuous height mesh covers the whole playable region; walking never outruns terrain streaming.
-  const divisions = 220;
+  const divisions = 320;
   const positions = [], colors = [], indices = [], uvs = [];
   const width = bounds.maxX - bounds.minX, depth = bounds.maxZ - bounds.minZ;
   for (let iz = 0; iz <= divisions; iz++) {
@@ -93,8 +102,9 @@ export function createHandcraftedWorld(THREE, scene) {
       uvs.push(ix / divisions * 24, iz / divisions * 24);
       const n = hash(Math.floor(x / 45), Math.floor(z / 45));
       let color;
-      if (h > 720) color = new THREE.Color(0xd0d5d0);
-      else if (h > 470) color = new THREE.Color(0x858d87);
+      if (h > 700) color = new THREE.Color(0xe6edf0);
+      else if (h > 560) color = new THREE.Color(0xcfd9dc);
+      else if (h > 440) color = new THREE.Color(0x8c9694);
       else if (h > 220) color = new THREE.Color(0x687768);
       else if (h < 8) color = new THREE.Color(0x718252);
       else color = new THREE.Color(n > .52 ? 0x718e55 : 0x66834d);
@@ -137,12 +147,11 @@ export function createHandcraftedWorld(THREE, scene) {
 
   // The river is a continuous ribbon with a visible bank, rather than a copied forest or landscape asset.
   const riverPositions = [], riverIndices = [];
-  const riverSteps = 180;
+  const riverSteps = 360;
   for (let i = 0; i <= riverSteps; i++) {
-    const z = bounds.minZ + (depth * i / riverSteps);
-    const centerX = 2500 + Math.sin(z * .00082) * 270 + Math.sin(z * .0021) * 55;
-    const y = Math.max(2, heightAt(centerX, z) + .5);
-    riverPositions.push(centerX - 42, y, z, centerX + 42, y, z);
+    const z = bounds.minZ + depth * i / riverSteps;
+    const center = riverCenterX(z), y = waterAt(center, z);
+    riverPositions.push(center - 48, y, z, center + 48, y, z);
     if (i < riverSteps) {
       const a = i * 2;
       riverIndices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
@@ -159,20 +168,23 @@ export function createHandcraftedWorld(THREE, scene) {
     const attribute = riverGeometry.getAttribute('position');
     for (let i = 0; i < attribute.count; i++) {
       const x = attribute.getX(i), z = attribute.getZ(i);
-      const centerX = 2500 + Math.sin(z * .00082) * 270 + Math.sin(z * .0021) * 55;
-      const baseY = Math.max(2, heightAt(centerX, z) + .5);
-      attribute.setY(i, baseY + Math.sin(z * .012 + time * 1.4) * .075 + Math.cos(x * .025 - time) * .045);
+      const center = riverCenterX(z), baseY = waterAt(center, z);
+      attribute.setY(i, baseY + Math.sin(z * .012 + time * 1.4) * .16 + Math.cos(x * .025 - time) * .09);
     }
     attribute.needsUpdate = true;
     riverGeometry.computeVertexNormals();
   }
-
   // Main airport: runway, taxiway, apron, terminal and hangars.
   const runway = { x: 384, z: 384, y: heightAt(384, 384), halfWidth: 34, halfLength: 325 };
   const airport = new THREE.Group();
-  addBlock(airport, materials.concrete, 72, .35, 690, runway.x, runway.y + .05, runway.z);
-  addBlock(airport, materials.road, 54, .7, 650, runway.x, runway.y + .42, runway.z);
-  for (let z = -294; z <= 294; z += 34) addBlock(airport, materials.line, 1.4, .08, 18, runway.x, runway.y + .82, runway.z + z);
+  addBlock(airport, materials.concrete, 72, .35, 690, runway.x, runway.y - .03, runway.z);
+  addBlock(airport, materials.road, 54, .28, 650, runway.x, runway.y + .14, runway.z);
+  for (let z = -294; z <= 294; z += 34) addBlock(airport, materials.line, .48, .035, 13, runway.x, runway.y + .31, runway.z + z);
+  for (const side of [-1, 1]) {
+    const edgeLine = new THREE.Mesh(new THREE.BoxGeometry(.8, .035, 610), materials.line);
+    edgeLine.position.set(runway.x + side * 23, runway.y + .31, runway.z);
+    airport.add(edgeLine);
+  }
   for (const side of [-1, 1]) for (let z = -300; z <= 300; z += 42) {
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.13, .2, 1.2, 8), new THREE.MeshBasicMaterial({ color: 0x9beaff }));
     lamp.position.set(runway.x + side * 32, runway.y + 1, runway.z + z);
@@ -191,6 +203,7 @@ export function createHandcraftedWorld(THREE, scene) {
     addCollider(hx, 300, 38, 34, runway.y, runway.y + 14);
   }
   addCollider(625, 205, 110, 44, runway.y, runway.y + 18, 'terminal');
+  addCollider(735, 250, 20, 20, runway.y, runway.y + 42, 'tower');
 
   // Distinct airport control tower with glazed cab, roof deck and antenna.
   const tower = new THREE.Group();
@@ -209,35 +222,57 @@ export function createHandcraftedWorld(THREE, scene) {
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(.12, .16, 9, 8), materials.white);
   mast.position.set(towerX, towerY + 40.2, towerZ);
   tower.add(mast);
-  addCollider(towerX, towerZ, 20, 20, towerY, towerY + 42, 'tower');
+  // Tower collision was registered with the terminal structures above.
   airport.add(tower);
   scene.add(airport);
 
-  // Roads are laid out once as connected routes, not re-created at every terrain tile.
+  // Roads are triangulated along the terrain instead of using flat midpoint-fitted slabs.
+  function addConformingStrip(x1, z1, x2, z2, stripWidth, yOffset, material) {
+    const dx = x2 - x1, dz = z2 - z1, length = Math.hypot(dx, dz);
+    const nx = dz / Math.max(length, .001), nz = -dx / Math.max(length, .001);
+    const segments = Math.max(2, Math.ceil(length / 18));
+    const positions = [], indices = [];
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments, cx = x1 + dx * t, cz = z1 + dz * t;
+      for (const side of [-1, 1]) {
+        const x = cx + nx * stripWidth * .5 * side;
+        const z = cz + nz * stripWidth * .5 * side;
+        positions.push(x, heightAt(x, z) + yOffset, z);
+      }
+      if (i < segments) {
+        const a = i * 2;
+        indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.material.side = THREE.DoubleSide;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    return mesh;
+  }
   function addRoad(x1, z1, x2, z2, roadWidth = 12, markings = true) {
     const dx = x2 - x1, dz = z2 - z1, length = Math.hypot(dx, dz);
     const yaw = Math.atan2(dx, dz);
-    const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
-    const y = heightAt(mx, mz) + .12;
-    const road = new THREE.Mesh(new THREE.BoxGeometry(roadWidth, .3, length), materials.road);
-    road.position.set(mx, y, mz);
-    road.rotation.y = yaw;
-    road.receiveShadow = true;
-    scene.add(road);
+    addConformingStrip(x1, z1, x2, z2, roadWidth, .08, materials.road);
     for (const side of [-1, 1]) {
-      const shoulder = new THREE.Mesh(new THREE.BoxGeometry(1.2, .22, length), materials.sidewalk);
-      shoulder.position.set(mx + Math.cos(yaw) * side * (roadWidth / 2 + .65), y - .02, mz - Math.sin(yaw) * side * (roadWidth / 2 + .65));
-      shoulder.rotation.y = yaw;
-      scene.add(shoulder);
+      const offsetX = Math.cos(yaw) * side * (roadWidth / 2 + .9);
+      const offsetZ = -Math.sin(yaw) * side * (roadWidth / 2 + .9);
+      addConformingStrip(x1 + offsetX, z1 + offsetZ, x2 + offsetX, z2 + offsetZ, 1.5, .18, materials.sidewalk);
     }
-    if (markings && length > 70) {
-      for (let at = -length / 2 + 15; at < length / 2 - 8; at += 32) {
-        const dash = new THREE.Mesh(new THREE.BoxGeometry(.22, .035, 10), materials.line);
-        dash.position.set(mx + Math.sin(yaw) * at, y + .18, mz + Math.cos(yaw) * at);
-        dash.rotation.y = yaw;
-        scene.add(dash);
+    if (markings && length > 90) {
+      const dashCount = Math.floor(length / 42);
+      for (let i = 0; i < dashCount; i++) {
+        const t = (i + .5) / dashCount;
+        const cx = x1 + dx * t, cz = z1 + dz * t;
+        addConformingStrip(cx - dx / length * 5.2, cz - dz / length * 5.2,
+          cx + dx / length * 5.2, cz + dz / length * 5.2, .22, .14, materials.line);
       }
     }
+    roadSegments.push({ x1, z1, x2, z2, width: roadWidth, length });
   }
   addRoad(-120, 250, 2450, 250, 16);
   addRoad(650, -520, 650, 1600, 13);
@@ -253,29 +288,38 @@ export function createHandcraftedWorld(THREE, scene) {
   addRoad(-1050, 780, -1050, 2100, 10);
   addRoad(-2100, 1200, 400, 1200, 10);
 
-  // Railway, sleepers, station and platform.
+  // Rails and sleepers are sampled along the terrain profile.
   const railGroup = new THREE.Group();
-  const railY = heightAt(1650, 0) + .9;
+  const trackStart = -3100, trackEnd = 3100, trackLength = trackEnd - trackStart;
+  const railMaterial = new THREE.MeshStandardMaterial({ color: 0x929b9f, metalness: .78, roughness: .3 });
+  const ballastMaterial = new THREE.MeshStandardMaterial({ color: 0x555a58, roughness: 1 });
+  addConformingStrip(1650, trackStart, 1650, trackEnd, 5.4, .18, ballastMaterial);
   for (const offset of [-1.25, 1.25]) {
-    const railMesh = new THREE.Mesh(new THREE.BoxGeometry(.2, .24, 4950), new THREE.MeshStandardMaterial({ color: 0x929b9f, metalness: .72, roughness: .32 }));
-    railMesh.position.set(1650 + offset, railY, 250);
-    railGroup.add(railMesh);
+    const points = [];
+    for (let i = 0; i <= 250; i++) {
+      const z = trackStart + trackLength * i / 250, x = 1650 + offset;
+      points.push(new THREE.Vector3(x, heightAt(x, z) + .53, z));
+    }
+    const curve = new THREE.CatmullRomCurve3(points);
+    railGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 500, .13, 8, false), railMaterial));
   }
   const sleeperMaterial = materials.wood;
-  const sleeperCount = 620;
+  const sleeperCount = Math.floor(trackLength / 8);
   const sleepers = new THREE.InstancedMesh(new THREE.BoxGeometry(3.2, .18, .8), sleeperMaterial, sleeperCount);
   for (let i = 0; i < sleeperCount; i++) {
-    dummy.position.set(1650, railY - .15, -2200 + i * 8);
+    const z = trackStart + i * 8;
+    dummy.position.set(1650, heightAt(1650, z) + .24, z);
+    dummy.rotation.set(0, 0, 0);
     dummy.updateMatrix();
     sleepers.setMatrixAt(i, dummy.matrix);
   }
   sleepers.instanceMatrix.needsUpdate = true;
   railGroup.add(sleepers);
-  addBlock(railGroup, materials.concrete, 24, .45, 170, 1700, railY + .15, 1240);
-  addBlock(railGroup, materials.white, 90, 8, 18, 1650, railY + 5.2, 1240);
-  addBlock(railGroup, materials.roof, 100, 1.5, 25, 1650, railY + 9.8, 1240);
-  addBlock(railGroup, materials.darkGlass, 86, 4.3, .25, 1650, railY + 5.3, 1229);
-  addCollider(1650, 1240, 90, 18, railY, railY + 10, 'station');
+  addBlock(railGroup, materials.concrete, 24, .45, 170, 1700, heightAt(1700, 1240) + .55, 1240);
+  addBlock(railGroup, materials.white, 90, 8, 18, 1650, heightAt(1650, 1240) + 5.2, 1240);
+  addBlock(railGroup, materials.roof, 100, 1.5, 25, 1650, heightAt(1650, 1240) + 9.8, 1240);
+  addBlock(railGroup, materials.darkGlass, 86, 4.3, .25, 1650, heightAt(1650, 1240) + 5.3, 1229);
+  addCollider(1650, 1240, 90, 18, heightAt(1650, 1240), heightAt(1650, 1240) + 10, 'station');
   scene.add(railGroup);
 
   // Detailed mid-rise city: varied facades and rooflines, with no oversized block skyscrapers.
@@ -301,19 +345,33 @@ export function createHandcraftedWorld(THREE, scene) {
       if (floor < floors - 1) bandRecords.push({ x, y: ground + floor * floorH + floorH, z: z + d / 2 + .045, sx: w, sy: .12, sz: .1 });
     }
     if (floors <= 2) awningRecords.push({ x, y: ground + 3.1, z: z + d / 2 + .8, sx: Math.min(w - 2, 9), sy: .45, sz: 1.8, color: [0x9b4938, 0x547b70, 0x324f69, 0xb27b43][Math.floor(hash(x, z, seed + 5) * 4)] });
-    addCollider(x, z, w + 1.2, d + 1.2, ground, ground + h + 1, 'building');
+    // Collider is attached after each lot is classified as a doorway or a solid facade.
   }
-  const reserved = [{ x: 845, z: 520, r: 44 }, { x: 1035, z: 520, r: 40 }];
-  for (let x = 575, ix = 0; x <= 2225; x += 88, ix++) {
-    for (let z = -85, iz = 0; z <= 1285; z += 92, iz++) {
-      if (Math.abs(x - 650) < 30 || Math.abs(x - 1150) < 30 || Math.abs(x - 1650) < 30 || Math.abs(x - 2150) < 30) continue;
-      if (Math.abs(z + 180) < 28 || Math.abs(z - 250) < 28 || Math.abs(z - 700) < 28 || Math.abs(z - 1180) < 28) continue;
-      if (reserved.some(p => Math.hypot(x - p.x, z - p.z) < p.r)) continue;
-      const seed = Math.floor(hash(ix, iz, 88) * 10000);
-      const floors = 2 + Math.floor(hash(ix, iz, 91) * 5);
-      const w = 22 + hash(ix, iz, 92) * 14;
-      const d = 22 + hash(ix, iz, 93) * 15;
-      makeBuilding(x + (hash(ix, iz, 94) - .5) * 18, z + (hash(ix, iz, 95) - .5) * 15, w, d, floors, seed);
+  const reserved = [{ x: 845, z: 520, r: 48 }, { x: 1035, z: 520, r: 44 }];
+  const cityDistricts = [
+    { name: 'Westend', minX: 720, minZ: 315, style: 1 },
+    { name: 'Altstadt', minX: 1220, minZ: 315, style: 2 },
+    { name: 'Ostviertel', minX: 1720, minZ: 315, style: 3 },
+    { name: 'Suedwest', minX: 720, minZ: 770, style: 0 },
+    { name: 'Zentrum', minX: 1220, minZ: 770, style: 4 },
+    { name: 'Ostpark', minX: 1720, minZ: 770, style: 1 }
+  ];
+  let cityIndex = 0;
+  for (const district of cityDistricts) {
+    for (let row = 0; row < 4; row++) {
+      for (let column = 0; column < 5; column++) {
+        const x = district.minX + column * 86;
+        const z = district.minZ + row * 88;
+        if (reserved.some(p => Math.hypot(x - p.x, z - p.z) < p.r)) continue;
+        const central = district.style === 2 || district.style === 4;
+        const floors = central
+          ? 5 + ((column + row * 2) % 4)
+          : 2 + ((column * 2 + row + district.style) % 3);
+        const width = central ? 37 + (column % 2) * 3 : 32 + (row % 2) * 2;
+        const depth = 31 + (column % 3) * 2;
+        makeBuilding(x, z, width, depth, floors, 400 + cityIndex);
+        cityIndex++;
+      }
     }
   }
 
@@ -372,17 +430,28 @@ export function createHandcraftedWorld(THREE, scene) {
     rooftop.position.set(b.w * .22, b.h + .95, -b.d * .2); model.add(rooftop);
     scene.add(root);
     const catalog = b.floors >= 6
-      ? ['apartmentTall', 'apartmentBlock', 'officeTower']
+      ? ['apartmentTall', 'apartmentBlock', 'officeTower', 'hotel']
       : b.floors >= 4
         ? ['apartmentBlock', 'officeTower', 'hotel']
-        : ['shopCorner', 'shopFront', 'restaurant', 'houseMedium', 'houseTerrace'];
+        : ['houseSimple', 'houseMedium', 'houseLuxury', 'houseHillside', 'shopCorner', 'restaurant'];
     const asset = catalog[index % catalog.length];
+    const enterable = b.floors <= 4 && index % 13 === 4;
     buildingSlots.push({
       group: root, fallback: model, asset,
       x: b.x, z: b.z, ground: b.ground,
       width: b.w + 1, depth: b.d + 1, maxHeight: Math.max(12, b.h * 1.55),
-      rotation: 0
+      rotation: 0, enterable
     });
+    if (enterable) {
+      enterableBuildings.push({
+        x: b.x, z: b.z, ground: b.ground, width: b.w, depth: b.d,
+        kind: ['shop', 'cafe', 'office', 'apartment'][index % 4],
+        name: ['Supermarkt', 'Café', 'Büro', 'Wohnung'][index % 4],
+        exterior: root
+      });
+    } else {
+      addCollider(b.x, b.z, b.w + 1.2, b.d + 1.2, b.ground, b.ground + b.h + 1, 'building');
+    }
   }
 
   // Houses, garden fences and small rural clusters make the edge of town feel inhabited.
@@ -406,10 +475,15 @@ export function createHandcraftedWorld(THREE, scene) {
     addBlock(g, materials.wood, 1.8, 2.6, .18, 0, 1.4, 6.1);
     scene.add(root);
     buildingSlots.push({
-      group: root, fallback: g, asset: ['houseSimple', 'houseMedium', 'townhouse', 'houseTerrace'][i % 4],
-      x, z, ground: y, width: 18, depth: 15, maxHeight: 15, rotation: 0
+      group: root, fallback: g, asset: ['houseLuxury', 'houseHillside', 'houseTimber', 'houseAttic'][i % 4],
+      x, z, ground: y, width: 18, depth: 15, maxHeight: 15, rotation: 0, enterable: true
     });
-    addCollider(x, z, 16, 13, y, y + 8, 'house');
+    enterableBuildings.push({
+      x, z, ground: y, width: 15, depth: 12,
+      kind: ['house', 'apartment'][i % 2],
+      name: i % 2 ? 'Wohnhaus' : 'Einfamilienhaus',
+      exterior: root
+    });
     // Small fenced gardens: separate posts are intentionally placed around each home.
     for (let p = -8; p <= 8; p += 2.7) {
       addBlock(scene, materials.wood, .12, .9, .12, x + p, y + .45, z + 9);
@@ -506,7 +580,7 @@ export function createHandcraftedWorld(THREE, scene) {
       x: tree.x, z: tree.z, ground: y, height: tree.scale * 2.5,
       rotation: tree.tint * Math.PI * 2
     });
-    treeColliders.push({ x: tree.x, z: tree.z, radius: tree.scale * .22 });
+    treeColliders.push({ x: tree.x, z: tree.z, radius: tree.scale * .22, bottom: y, top: y + tree.scale * 2.5 });
   }
 
   // Open meadows, a planted field and a town park give the map readable landmarks.
@@ -582,14 +656,68 @@ export function createHandcraftedWorld(THREE, scene) {
   }
   scene.add(park);
 
+  // Instanced grass tufts add visible ground detail without creating thousands of draw calls.
+  const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x73934d, roughness: 1 });
+  const grassGeometry = new THREE.ConeGeometry(.2, .92, 3);
+  const grassCapacity = 7200;
+  const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCapacity);
+  let grassIndex = 0;
+  for (let i = 0; i < grassCapacity * 2 && grassIndex < grassCapacity; i++) {
+    const x = bounds.minX + hash(i, 41, 79) * (bounds.maxX - bounds.minX);
+    const z = bounds.minZ + hash(i, 59, 83) * (bounds.maxZ - bounds.minZ);
+    const h = heightAt(x, z);
+    if (h > 360 || waterAt(x, z) !== null) continue;
+    if (Math.abs(x - 384) < 360 && Math.abs(z - 384) < 650) continue;
+    if (x > 660 && x < 2160 && z > 250 && z < 1190) continue;
+    if (roadSegments.some(road => {
+      const px = road.x2 - road.x1, pz = road.z2 - road.z1;
+      const t = THREE.MathUtils.clamp(((x - road.x1) * px + (z - road.z1) * pz) / Math.max(road.length * road.length, .001), 0, 1);
+      const qx = road.x1 + px * t, qz = road.z1 + pz * t;
+      return Math.hypot(x - qx, z - qz) < road.width * .5 + 2.5;
+    })) continue;
+    dummy.position.set(x, h + .42, z);
+    dummy.rotation.set(0, hash(i, 29, 61) * Math.PI * 2, (hash(i, 11, 37) - .5) * .15);
+    const scale = .65 + hash(i, 71, 23) * .85;
+    dummy.scale.set(scale, scale, scale);
+    dummy.updateMatrix();
+    grass.setMatrixAt(grassIndex++, dummy.matrix);
+  }
+  grass.count = grassIndex;
+  grass.instanceMatrix.needsUpdate = true;
+  scene.add(grass);
+
   const carSpawns = [
-    { x: 790, z: 680, yaw: -Math.PI / 2 },
-    { x: 1070, z: 680, yaw: -Math.PI / 2 },
-    { x: 1470, z: 680, yaw: -Math.PI / 2 },
-    { x: 1875, z: 680, yaw: -Math.PI / 2 },
-    { x: 1760, z: 1160, yaw: -Math.PI / 2 },
-    { x: 490, z: 720, yaw: 0 }
+    { x: 790, z: 700, yaw: -Math.PI / 2 },
+    { x: 1070, z: 700, yaw: -Math.PI / 2 },
+    { x: 1470, z: 700, yaw: -Math.PI / 2 },
+    { x: 1875, z: 700, yaw: -Math.PI / 2 },
+    { x: 1760, z: 1180, yaw: -Math.PI / 2 },
+    { x: 490, z: 700, yaw: 0 }
   ];
 
-  return { bounds, solids, treeColliders, buildingSlots, treeSlots, carSpawns, runway, heightAt, waterAt, animateWater };
+  trafficRoutes.push([
+    { x: 650, z: -180 }, { x: 2150, z: -180 },
+    { x: 2150, z: 1180 }, { x: 650, z: 1180 }
+  ]);
+  function querySolid(x, y, z, radius = 6, halfHeight = 3) {
+    for (const box of solids) {
+      if (y + halfHeight < box.bottom || y - halfHeight > box.top) continue;
+      const cx = THREE.MathUtils.clamp(x, box.minX, box.maxX);
+      const cz = THREE.MathUtils.clamp(z, box.minZ, box.maxZ);
+      if (Math.hypot(x - cx, z - cz) <= radius) return { type: box.kind || 'building', object: box };
+    }
+    for (const tree of treeColliders) {
+      if (y + halfHeight < tree.bottom || y - halfHeight > tree.top) continue;
+      if (Math.hypot(x - tree.x, z - tree.z) <= tree.radius + radius) return { type: 'tree', object: tree };
+    }
+    for (const building of enterableBuildings) {
+      const bottom = building.ground, top = building.ground + 16;
+      if (y + halfHeight < bottom || y - halfHeight > top) continue;
+      const cx = THREE.MathUtils.clamp(x, building.x - building.width / 2, building.x + building.width / 2);
+      const cz = THREE.MathUtils.clamp(z, building.z - building.depth / 2, building.z + building.depth / 2);
+      if (Math.hypot(x - cx, z - cz) <= radius) return { type: 'building', object: building };
+    }
+    return null;
+  }
+  return { bounds, solids, treeColliders, buildingSlots, treeSlots, enterableBuildings, roadSegments, trafficRoutes, carSpawns, runway, heightAt, waterAt, animateWater, querySolid };
 }

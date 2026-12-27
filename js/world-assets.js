@@ -1,11 +1,14 @@
 const modelUrl = (file) => new URL(`../assets/models/${file}`, import.meta.url).href;
-const TREE_PINE = 'https://www.innerscene.com/api/library/low-poly-nature-conical-pine-tree-6bfffc05/download';
 
 const MODEL_URLS = {
   houseSimple: modelUrl('house-simple.glb'),
   houseMedium: modelUrl('house-medium.glb'),
   townhouse: modelUrl('townhouse.glb'),
   houseTerrace: modelUrl('house-terrace.glb'),
+  houseLuxury: modelUrl('house-luxury.glb'),
+  houseHillside: modelUrl('house-hillside.glb'),
+  houseTimber: modelUrl('house-timber.glb'),
+  houseAttic: modelUrl('house-attic.glb'),
   apartmentTall: modelUrl('apartment-tall.glb'),
   apartmentBlock: modelUrl('apartment-block.glb'),
   officeTower: modelUrl('office.glb'),
@@ -13,8 +16,12 @@ const MODEL_URLS = {
   shopCorner: modelUrl('shop-corner.glb'),
   shopFront: modelUrl('shop-front.glb'),
   restaurant: modelUrl('restaurant.glb'),
-  treeBroad: modelUrl('tree-ipe.glb'),
-  treePine: TREE_PINE
+  suburbanA: modelUrl('suburban-a.glb'),
+  suburbanC: modelUrl('suburban-c.glb'),
+  suburbanE: modelUrl('suburban-e.glb'),
+  suburbanH: modelUrl('suburban-h.glb'),
+  treeBroad: modelUrl('tree-large.glb'),
+  treePine: modelUrl('tree-small.glb')
 };
 
 function cloneAndFit(THREE, source, slot) {

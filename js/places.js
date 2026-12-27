@@ -177,3 +177,112 @@ export function createHome(THREE, x, y, z) {
     bounds: { minX: x - 5.8, maxX: x + 5.8, minZ: z - 4.8, maxZ: z + 4.7 }
   };
 }
+
+
+// Reusable enterable building interiors for the hand-placed city lots.
+export function createBuildingInterior(THREE, building) {
+  const { x, z, ground, width, depth, kind, name, exterior } = building;
+  const group = new THREE.Group();
+  group.position.set(x, ground, z);
+  group.visible = false;
+
+  const wallColor = kind === 'shop' ? 0xe6dfcf : kind === 'cafe' ? 0xe2d2b7 : kind === 'office' ? 0xd7dce0 : 0xe3d7c6;
+  const wallMat = material(THREE, wallColor, .9);
+  const floorMat = material(THREE, kind === 'shop' ? 0xaaa79c : 0x887f70, .92);
+  const trimMat = material(THREE, 0x5d4635, .82);
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x477387, roughness: .2, metalness: .12 });
+  const w = Math.max(12, Math.min(20, width - 4));
+  const d = Math.max(12, Math.min(20, depth - 4));
+  const wallH = 4.2;
+
+  addBox(THREE, group, 0x000000, [w, .28, d], [0, .14, 0], { roughness: .92 });
+  const floor = group.children[group.children.length - 1];
+  floor.material = floorMat;
+  addBox(THREE, group, wallColor, [.22, wallH, d], [-w / 2, wallH / 2, 0]);
+  addBox(THREE, group, wallColor, [.22, wallH, d], [w / 2, wallH / 2, 0]);
+  addBox(THREE, group, wallColor, [w, wallH, .22], [0, wallH / 2, -d / 2]);
+  addBox(THREE, group, wallColor, [(w - 2.2) / 2, wallH, .22], [-(w + 2.2) / 4, wallH / 2, d / 2]);
+  addBox(THREE, group, wallColor, [(w - 2.2) / 2, wallH, .22], [(w + 2.2) / 4, wallH / 2, d / 2]);
+  addBox(THREE, group, 0x493a30, [w, .22, d], [0, wallH, 0]);
+
+  const lamp = new THREE.PointLight(0xffdfb5, 24, 28, 2);
+  lamp.position.set(0, 3.7, 0);
+  group.add(lamp);
+
+  const addFurniture = (color, size, pos, roughness = .82) =>
+    addBox(THREE, group, color, size, pos, { roughness });
+  if (kind === 'shop') {
+    addFurniture(0x664c39, [w * .72, 1.05, 1.2], [0, .8, -d * .28]);
+    addFurniture(0xe4d8c0, [w * .7, .12, 1.12], [0, 1.38, -d * .28]);
+    for (let side of [-1, 1]) {
+      for (let row = 0; row < 3; row++) {
+        const shelf = addFurniture(0x77583e, [1.2, 2.4, d * .48], [side * (w * .34), 1.25, -d * .12 + row * .12]);
+        shelf.castShadow = true;
+        for (let item = 0; item < 7; item++) {
+          const product = new THREE.Mesh(new THREE.BoxGeometry(.4, .45, .34),
+            material(THREE, [0xb85d47, 0xd8b36b, 0x6d8b72, 0x547b9a][(item + row) % 4], .7));
+          product.position.set(side * (w * .34), .65 + Math.floor(item / 4) * .9, -d * .3 + (item % 4) * 1.1);
+          group.add(product);
+        }
+      }
+    }
+    addFurniture(0x33404a, [3.8, 2.4, .25], [0, 1.25, d * .37]);
+    addFurniture(0x394d5d, [3.2, .5, .2], [0, 2.7, d * .37]);
+  } else if (kind === 'cafe') {
+    addFurniture(0x654a36, [w * .42, 1, 1.1], [0, .8, -d * .3]);
+    addFurniture(0xddd0b6, [w * .4, .12, 1], [0, 1.36, -d * .3]);
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 2; col++) {
+        const tx = (col ? 1 : -1) * w * .23;
+        const tz = (row ? .18 : -.12) * d;
+        addFurniture(0x76513a, [2.4, .18, 1.7], [tx, .9, tz]);
+        for (const side of [-1, 1]) {
+          addFurniture(0x39434a, [.22, .9, .22], [tx + side * 1.15, .48, tz]);
+          addFurniture(0x39434a, [.22, .9, .22], [tx, .48, tz + side * .78]);
+        }
+      }
+    }
+  } else if (kind === 'office') {
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 3; col++) {
+        const xPos = -w * .28 + col * w * .28;
+        const zPos = -d * .22 + row * d * .4;
+        addFurniture(0x775a42, [3.6, .18, 1.7], [xPos, .9, zPos]);
+        addFurniture(0x283641, [1.25, .85, .12], [xPos, 1.42, zPos - .42]);
+        addFurniture(0x46525b, [1.2, .16, 1.2], [xPos, .48, zPos + 1.4]);
+      }
+    }
+    addFurniture(0x9ca5a6, [w * .85, .45, .5], [0, 2.3, -d * .43]);
+  } else {
+    addFurniture(0x73513a, [5.4, .95, 1.45], [-w * .22, .82, -d * .2]);
+    addFurniture(0xa6a09a, [3.3, .7, .14], [w * .28, 1.3, -d * .43]);
+    addFurniture(0x6d4d36, [4.5, .3, 3.1], [w * .22, .32, d * .22]);
+    addFurniture(0x9c9b93, [4.1, .14, 2.8], [w * .22, .56, d * .22]);
+    addFurniture(0x76543b, [3.4, .16, 1.5], [-w * .25, .7, d * .36]);
+    addFurniture(0xe1dfd5, [3.1, .18, 1.2], [w * .2, .85, -d * .02]);
+    if (kind === 'apartment') {
+      addFurniture(0x5c4839, [4.4, .6, 2.2], [-w * .28, .55, -d * .4]);
+      addFurniture(0xdacdb9, [4.2, .12, 2], [-w * .28, .9, -d * .4]);
+    }
+  }
+
+  // Distinct entrance door attached to the exterior model; the room itself stays hidden until entered.
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(0, 0, depth / 2 + .12);
+  exterior.add(doorPivot);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.8, .16), trimMat);
+  door.position.set(0, 1.4, 0);
+  door.castShadow = true;
+  doorPivot.add(door);
+  const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(.8, 1.05, .035), glassMat);
+  doorGlass.position.set(0, 1.9, .1);
+  doorPivot.add(doorGlass);
+
+  return {
+    kind, name, group, exterior, hideExterior: true, doorPivot, doorOpen: false,
+    doorPosition: new THREE.Vector3(x, ground, z + depth / 2 + 1.4),
+    outsidePosition: new THREE.Vector3(x, ground - .06, z + depth / 2 + 3.2),
+    insidePosition: new THREE.Vector3(x, ground + .02, z + depth / 2 - 3.6),
+    bounds: { minX: x - w / 2 + .55, maxX: x + w / 2 - .55, minZ: z - d / 2 + .55, maxZ: z + d / 2 - .55 }
+  };
+}

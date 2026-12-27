@@ -1,47 +1,40 @@
 # SKYBOUND — Flight & Exploration
 
-Browserbasiertes 3D-Spiel mit Three.js. Der Schwerpunkt liegt auf friedlichem Fliegen, Fahren und Erkunden in Ego-Perspektive.
+Browserbasiertes 3D-Erkundungsspiel mit Three.js. Der Schwerpunkt liegt auf zivilem Fliegen, Fahren, Zugverkehr und begehbaren Orten.
 
 ## Welt
 
-Die Karte ist ein zusammenhängendes Gebiet von etwa 7,2 × 7,2 Kilometern. Sie wird vollständig beim Start aufgebaut und nicht in endlosen Terrain-Chunks nachgeladen. Die Landschaft besitzt mehrere ausgeprägte Bergketten, steile Gipfel, Täler, Wälder, Wiesen, Felder, einen Fluss und einen Park.
+Die Karte ist eine feste zusammenhängende Region von rund 7,2 × 7,2 Kilometern. Das Stadtgebiet ist in klar getrennte Viertel unterteilt. Wohn- und Geschäftsgebäude stehen auf einem geordneten Raster entlang verbundener Straßen; ausgewählte Gebäude besitzen eigene Eingänge und getrennt gestaltete Innenräume.
 
-Die Stadt wird aus einzelnen 3D-Gebäudemodellen aufgebaut: Wohnhäuser, Reihenhäuser, Geschäfte, Hotels und höhere Wohn- bzw. Bürogebäude. Jedes Gebäude erhält einen eigenen Standort und eigene Kollisionen. Die verwendeten GLB-Modelle stammen aus einem CC0-Modellpaket; falls ein Modell nicht geladen werden kann, bleibt ein prozedurales Ersatzmodell sichtbar.
-
-Bäume werden einzeln im Gelände platziert. Es wird kein komplettes Waldstück in die Karte kopiert. Der Fluss besitzt eine animierte Wasseroberfläche; beim Durchqueren wird die Spielfigur in einen langsamen Schwimm-/Auftriebsmodus versetzt. Der Flughafen besitzt Rollfeld, Taxiwege, Terminal, Hangars und Tower. Straßen sind verbunden und werden von Fahrverkehr genutzt.
+Das Gelände umfasst mehrere Bergzüge und schneebedeckte Höhen, Wälder, einzeln platzierte Bäume, Grasflächen, Straßen, einen eingeschnittenen Fluss und einen Park. Rollfeld und Flughafenumgebung liegen auf einem eigens eingeebneten Baugelände. Straßen und Bahntrasse werden abschnittsweise an die Terrainhöhe angepasst. Ein Zug fährt auf der Schienenstrecke; bei fehlendem externen Zugmodell bleibt ein lokales Ersatzmodell sichtbar.
 
 ## Steuerung
 
 | Taste | Funktion |
 |---|---|
-| Maus / Touch-Wischen | In Ego-Perspektive umsehen; im Flug die Fluglage steuern |
-| W / S | Zu Fuß vorwärts / rückwärts; im Auto Gas / Rückwärts |
+| Maus / Touch-Wischen | Umsehen; im Flug Fluglage steuern |
+| W / S | Zu Fuß vor/zurück; im Auto Gas/Rückwärts |
 | A / D | Zu Fuß seitwärts; im Auto lenken |
-| Pfeiltasten | Zu Fuß drehen bzw. im Flug steuern |
-| R / F | Flugzeugschub erhöhen / verringern |
-| Shift | Zusätzlicher Schub im Flug / schneller laufen |
-| Q / E | Seitenruder; E interagiert am Boden |
-| Space | Im Flug abspringen; im Absprung-Modus den Arcade-Fallschirm öffnen oder schließen |
+| Pfeiltasten | Im Flug steuern / zu Fuß drehen |
+| R / F | Flugzeugschub erhöhen/verringern |
+| Shift | Zusatzschub / schneller laufen |
+| Space | Zu Fuß springen; im Flug abspringen; im Fallschirm öffnen/schließen |
+| E | Türen, Innenräume und Autos benutzen |
+| F (zu Fuß) | Geparktes Flugzeug besteigen |
 | 1 / 2 | A320 / B737 auswählen |
-| E | Aussteigen, Flugzeug oder Auto besteigen, Gebäude betreten / verlassen |
 | Esc | Pause |
+| R nach Crash | Neu starten |
 
-Im Auto: W/S fahren, A/D lenken und E zum Aussteigen. Zum Aussteigen muss das Auto stehen.
+Flugzeuge kollidieren entlang ihrer Flugstrecke mit Gebäuden, Bäumen und Flughafenanlagen. Geländekontakt außerhalb des Rollfelds und Wasserkontakt lösen einen Crash aus. Fahrzeuge werden durch Gebäude und Fluss gestoppt; der Spieler kann im Fluss schwimmen.
 
-## Start
+## Modelle und Lizenzen
 
-Das Repository über GitHub Pages veröffentlichen: Settings → Pages → Deploy from a branch → main / root. Die Seite muss über HTTP/HTTPS geladen werden; index.html nicht direkt als lokale Datei öffnen.
-
-## 3D-Modelle und Quellen
-
-- A320 und B737: [amvlab/aircraft-models](https://github.com/amvlab/aircraft-models), GLB ohne Logo, Creative Commons Attribution 4.0.
-- Stadtgebäude und Pflanzen: [kayquer/kit-cidade-lowpoly](https://github.com/kayquer/kit-cidade-lowpoly), GLB-Modelle, Lizenz CC0 1.0.
-- Einzelne Baum-Varianten: [InnerScene City Tree](https://www.innerscene.com/library/low-poly-city-tree-80877d8e) und [InnerScene Pine Tree](https://www.innerscene.com/library/low-poly-nature-conical-pine-tree-6bfffc05), CC0. Bei Ladefehlern bleiben eigene prozedurale Einzelbäume als Ersatz sichtbar.
-- Die begehbare Bäckerei und das Haus besitzen eigene Innenräume.
-- Fahrzeuge, Wasser, Terrain, Straßen, Bahnstrecke und Parkelemente werden im Spiel zusammengesetzt.
+- A320/B737: [amvlab/aircraft-models](https://github.com/amvlab/aircraft-models), CC BY 4.0.
+- Häuser, Bäume, Zäune und Pflanzkübel: Kenney City Kit Suburban, CC0 1.0.
+- Weitere Wohn- und Geschäftsgebäude: [kayquer/kit-cidade-lowpoly](https://github.com/kayquer/kit-cidade-lowpoly), CC0 1.0.
+- Die originalen Kenney- und Kayque-Lizenzdateien liegen unter `assets/licenses/`.
+- Der Zug lädt optional ein CC0-Modell nach; ein lokales Ersatzmodell bleibt verfügbar.
 
 ## Technischer Stand
 
-Die Welt ist ein handgebauter Prototyp mit fester Grenze und einer zusammenhängenden Terrain-Geometrie. Die Gehsteuerung verwendet eine Ego-Kamera, getrennte Vorwärts-/Rückwärts- und Seitwärtsbewegung sowie Kollisionen mit Gebäuden, Bäumen und Fahrzeugen. Wasseroberfläche und Schwimmbewegung werden simuliert. Die Flugzeugtriebwerke besitzen animierte Fan-Rotoren. Die Flugbewegung folgt dem Flugzeug-Nasenvektor.
-
-Die Weltmodelle werden asynchron geladen. Ein erfolgreicher JavaScript-Syntaxcheck prüft nur den Quelltext und garantiert nicht, dass sämtliche externen Modelle oder alle Interaktionen auf jedem Gerät fehlerfrei laufen. Desktop- und Handy-Browsertests bleiben nach Veröffentlichung erforderlich. Es gibt keinen Kampfmodus.
+Die Welt ist weiterhin ein Browser-Prototyp und kein vollständiger kommerzieller Open-World-Titel. Syntaxprüfung und GitHub-Pages-Build testen Quelltext und Veröffentlichung, ersetzen aber keinen vollständigen visuellen Gameplay-Test auf Desktop und Mobilgeräten. Es gibt keinen Kampfmodus.
