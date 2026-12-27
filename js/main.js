@@ -2,7 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/loaders/GLTFLoader.js';
 import { createWalker } from './character.js';
 import { createBuildingInterior } from './places.js';
-import { createOSMWorld } from './osm-world.js?v=map-recovery-4';
+import { createOSMWorld } from './osm-world.js?v=camera-fix-5';
 import { installWorldModels } from './world-assets.js?v=osm-region-real-world-3';
 
 const $ = (selector) => document.querySelector(selector);
